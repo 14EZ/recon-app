@@ -1,0 +1,204 @@
+"use client";
+import {
+  Camera, ClipboardList, Download, Folder, Heart, ListChecks, Search, Share2, Trash2, User, X, ChevronLeft, ChevronRight, ImagePlus,
+} from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { deletePhoto, updatePhoto } from "@/lib/actions";
+import { store } from "@/lib/data";
+import { fmtDateTime } from "@/lib/dates";
+import { logText, matches, projectMatches } from "@/lib/derive";
+import { useFileUrl, useSettings, useTable } from "@/lib/hooks";
+import type { Photo } from "@/lib/types";
+import { Input, Select, Sheet, cn } from "./ui";
+import { useUI } from "./ui-context";
+
+export function SearchSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [q, setQ] = useState("");
+  const projects = useTable("projects") ?? [];
+  const customers = useTable("customers") ?? [];
+  const tasks = useTable("tasks") ?? [];
+  const logs = useTable("logs") ?? [];
+  useEffect(() => { if (open) setQ(""); }, [open]);
+  const pName = (id?: string) => projects.find((p) => p.id === id)?.name;
+
+  const results = useMemo(() => {
+    if (q.trim().length < 2) return [];
+    const r: { key: string; href: string; icon: typeof Folder; title: string; sub?: string }[] = [];
+    projects.filter((p) => projectMatches(q, p, customers)).slice(0, 8)
+      .forEach((p) => r.push({ key: p.id, href: `/project?id=${p.id}`, icon: Folder, title: p.name, sub: p.address }));
+    customers.filter((c) => matches(q, c.name, c.phone, c.email, c.address, c.notes, c.commNotes)).slice(0, 6)
+      .forEach((c) => r.push({ key: c.id, href: `/customer?id=${c.id}`, icon: User, title: c.name, sub: c.address || c.phone }));
+    tasks.filter((t) => matches(q, t.title, t.description, t.notes, t.contractor)).slice(0, 6)
+      .forEach((t) => r.push({ key: t.id, href: t.projectId ? `/project?id=${t.projectId}&tab=tasks` : "/tasks", icon: ListChecks, title: t.title, sub: pName(t.projectId) }));
+    logs.filter((l) => matches(q, logText(l))).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 6)
+      .forEach((l) => r.push({ key: l.id, href: `/log?id=${l.id}`, icon: ClipboardList, title: logText(l).slice(0, 90), sub: `${pName(l.projectId) ?? ""} · ${fmtDateTime(l.at)}` }));
+    return r;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, projects, customers, tasks, logs]);
+
+  return (
+    <Sheet open={open} onClose={onClose} title="Search">
+      <div className="relative mb-3">
+        <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+        <Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Jobs, addresses, customers, notes, tasks…" className="pl-10" />
+      </div>
+      {q.trim().length >= 2 && !results.length && <p className="py-6 text-center text-sm text-muted">No matches for “{q}”.</p>}
+      <ul>
+        {results.map((r) => (
+          <li key={r.key}>
+            <Link href={r.href} onClick={onClose} className="flex items-center gap-3 rounded-xl px-2 py-2.5 hover:bg-hover">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card text-ink-2"><r.icon size={16} /></span>
+              <span className="min-w-0">
+                <span className="block truncate font-semibold">{r.title}</span>
+                {r.sub && <span className="block truncate text-sm text-muted">{r.sub}</span>}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Sheet>
+  );
+}
+
+export function QuickAddSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const ui = useUI();
+  const items = [
+    { icon: ClipboardList, label: "Daily update", sub: "Under 30 seconds", run: () => ui.openQuickUpdate() },
+    { icon: Camera, label: "Photo", sub: "Camera or library", run: () => ui.pickPhotos() },
+    { icon: ListChecks, label: "Task", sub: "To-do, punch item", run: () => ui.openTaskForm() },
+    { icon: Folder, label: "Project", sub: "New job", run: () => ui.openProjectForm() },
+    { icon: User, label: "Customer", sub: "Directory entry", run: () => ui.openCustomerForm() },
+  ];
+  return (
+    <Sheet open={open} onClose={onClose} title="Quick add">
+      <div className="grid grid-cols-2 gap-3">
+        {items.map((it) => (
+          <button key={it.label} type="button" onClick={() => { onClose(); it.run(); }}
+            className="flex flex-col items-start gap-2 rounded-2xl border border-line bg-card p-4 text-left hover:border-line-strong">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-hover"><it.icon size={20} /></span>
+            <span><span className="block font-bold">{it.label}</span><span className="block text-sm text-muted">{it.sub}</span></span>
+          </button>
+        ))}
+      </div>
+    </Sheet>
+  );
+}
+
+/** Full-screen viewer with favorite, category, download, share and delete. */
+export function PhotoViewer({ photos, index, onClose, onIndex }: { photos: Photo[]; index: number; onClose: () => void; onIndex: (i: number) => void }) {
+  const p = photos[index];
+  const url = useFileUrl(p?.fileId);
+  const settings = useSettings();
+  const projects = useTable("projects") ?? [];
+  const ui = useUI();
+  const router = useRouter();
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      if (e.key === "ArrowRight" && index < photos.length - 1) onIndex(index + 1);
+      if (e.key === "ArrowLeft" && index > 0) onIndex(index - 1);
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [index, photos.length, onClose, onIndex]);
+  if (!p) return null;
+  const proj = projects.find((x) => x.id === p.projectId);
+
+  const download = () => {
+    if (!url) return;
+    const a = document.createElement("a");
+    a.href = url; a.download = p.fileName || "photo.jpg"; a.click();
+  };
+  const share = async () => {
+    const blob = await store.getFile(p.fileId);
+    if (!blob) return;
+    const file = new File([blob], p.fileName || "photo.jpg", { type: blob.type });
+    if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: proj?.name }).catch(() => {});
+    else { download(); ui.toast("Sharing isn't available here — downloaded instead"); }
+  };
+  const remove = async () => {
+    if (!confirm("Delete this photo permanently?")) return;
+    await deletePhoto(p.id);
+    if (photos.length <= 1) onClose(); else onIndex(Math.max(0, index - 1));
+  };
+  const setCover = async () => {
+    if (!proj) return;
+    const { updateProject } = await import("@/lib/actions");
+    await updateProject(proj.id, { coverPhotoId: p.id }, true);
+    ui.toast("Cover photo set");
+  };
+
+  return (
+    <div className="fixed inset-0 z-[60] flex flex-col bg-black text-white" role="dialog" aria-modal="true" aria-label="Photo viewer">
+      <div className="flex items-center gap-2 px-3 py-2">
+        <button type="button" onClick={onClose} aria-label="Close" className="rounded-xl p-2 hover:bg-white/10"><X size={22} /></button>
+        <div className="min-w-0 flex-1 text-sm">
+          <p className="truncate font-semibold">{proj?.name}</p>
+          <p className="truncate text-white/60">{fmtDateTime(p.takenAt ?? p.uploadedAt)} · {index + 1}/{photos.length}</p>
+        </div>
+        <button type="button" aria-label="Favorite" onClick={() => updatePhoto(p.id, { favorite: !p.favorite })} className="rounded-xl p-2 hover:bg-white/10">
+          <Heart size={20} className={cn(p.favorite && "fill-red-400 text-red-400")} />
+        </button>
+        <button type="button" aria-label="Share" onClick={share} className="rounded-xl p-2 hover:bg-white/10"><Share2 size={20} /></button>
+        <button type="button" aria-label="Download" onClick={download} className="rounded-xl p-2 hover:bg-white/10"><Download size={20} /></button>
+        <button type="button" aria-label="Delete" onClick={remove} className="rounded-xl p-2 hover:bg-white/10"><Trash2 size={20} /></button>
+      </div>
+      <div className="relative flex flex-1 items-center justify-center overflow-hidden">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {url && <img src={url} alt={p.description || p.category} className="max-h-full max-w-full object-contain" />}
+        {index > 0 && <button type="button" aria-label="Previous" onClick={() => onIndex(index - 1)} className="absolute left-2 rounded-full bg-white/10 p-2 hover:bg-white/20"><ChevronLeft size={26} /></button>}
+        {index < photos.length - 1 && <button type="button" aria-label="Next" onClick={() => onIndex(index + 1)} className="absolute right-2 rounded-full bg-white/10 p-2 hover:bg-white/20"><ChevronRight size={26} /></button>}
+      </div>
+      <div className="pb-safe grid gap-2 bg-black/80 px-3 py-3 md:grid-cols-[180px_1fr_auto]">
+        <Select value={p.category} onChange={(e) => updatePhoto(p.id, { category: e.target.value })} className="h-10 border-white/20 bg-white/10 text-white">
+          {settings.photoCategories.map((c) => <option key={c} className="text-ink">{c}</option>)}
+        </Select>
+        <DescriptionInput key={p.id} initial={p.description} onSave={(d) => updatePhoto(p.id, { description: d })} />
+        <div className="flex gap-2">
+          <button type="button" onClick={setCover} className="h-10 rounded-xl bg-white/10 px-3 text-sm font-semibold hover:bg-white/20">Set as cover</button>
+          {p.logId && <button type="button" onClick={() => router.push(`/log?id=${p.logId}`)} className="h-10 rounded-xl bg-white/10 px-3 text-sm font-semibold hover:bg-white/20">Open log</button>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DescriptionInput({ initial, onSave }: { initial: string; onSave: (v: string) => void }) {
+  const [v, setV] = useState(initial);
+  return <Input value={v} onChange={(e) => setV(e.target.value)} onBlur={() => v !== initial && onSave(v)} placeholder="Add a description" className="h-10 border-white/20 bg-white/10 text-white placeholder:text-white/50" />;
+}
+
+export function PhotoGrid({ photos, empty, projectId }: { photos: Photo[]; empty?: string; projectId?: string }) {
+  const [viewer, setViewer] = useState<number | null>(null);
+  const ui = useUI();
+  const sorted = useMemo(() => [...photos].sort((a, b) => (b.takenAt ?? b.uploadedAt).localeCompare(a.takenAt ?? a.uploadedAt)), [photos]);
+  if (!sorted.length) {
+    return (
+      <button type="button" onClick={() => ui.pickPhotos({ projectId })} className="flex w-full flex-col items-center gap-2 rounded-2xl border border-dashed border-line-strong px-6 py-10 text-muted hover:bg-hover">
+        <ImagePlus size={26} /><span className="font-semibold text-ink">{empty ?? "No photos yet"}</span><span className="text-sm">Tap to take or upload photos</span>
+      </button>
+    );
+  }
+  return (
+    <>
+      <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 lg:grid-cols-6">
+        {sorted.map((p, i) => <GridItem key={p.id} photo={p} onClick={() => setViewer(i)} />)}
+      </div>
+      {viewer !== null && <PhotoViewer photos={sorted} index={viewer} onIndex={setViewer} onClose={() => setViewer(null)} />}
+    </>
+  );
+}
+
+function GridItem({ photo, onClick }: { photo: Photo; onClick: () => void }) {
+  const url = useFileUrl(photo.thumbId);
+  return (
+    <button type="button" onClick={onClick} className="relative aspect-square overflow-hidden rounded-xl bg-hover">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {url && <img src={url} alt={photo.description || photo.category} className="h-full w-full object-cover" loading="lazy" />}
+      <span className="absolute bottom-1 left-1 rounded-md bg-ink/60 px-1.5 py-0.5 text-[10px] font-semibold text-white">{photo.category}</span>
+      {photo.favorite && <Heart size={14} className="absolute right-1.5 top-1.5 fill-red-400 text-red-400" />}
+    </button>
+  );
+}

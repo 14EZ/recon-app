@@ -1,0 +1,211 @@
+"use client";
+import {
+  Camera, CircleCheck, ClipboardList, Database, Image as ImageIcon, LayoutGrid, ListChecks, MapPin,
+  Menu, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Target, User, X,
+} from "lucide-react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { seedIfNeeded } from "@/lib/data/seed";
+import { useSettings } from "@/lib/hooks";
+import type { ID, Task } from "@/lib/types";
+import { CustomerFormSheet, PhotoUploadSheet, ProjectFormSheet, QuickUpdateSheet, TaskFormSheet } from "./forms";
+import { QuickAddSheet, SearchSheet } from "./overlays";
+import { cn } from "./ui";
+import { UICtx, type UIActions } from "./ui-context";
+
+type NavItem = { href: string; label: string; icon: typeof LayoutGrid };
+// Mirrors the navigation mockup. Phase 2/3 items (Schedule, Map, Contacts, Documents,
+// Portfolio, Before & After, Notifications) are intentionally hidden until built.
+// Sign Out is omitted: this build has no login.
+const NAV: { section: string; items: NavItem[] }[] = [
+  { section: "Home", items: [{ href: "/", label: "Dashboard", icon: LayoutGrid }, { href: "/my-stuff", label: "My Stuff", icon: CircleCheck }] },
+  { section: "Work", items: [
+    { href: "/projects", label: "Projects", icon: MapPin },
+    { href: "/logs", label: "Daily Logs", icon: ClipboardList },
+    { href: "/tasks", label: "Tasks", icon: ListChecks },
+    { href: "/photos", label: "Photos", icon: ImageIcon },
+  ] },
+  { section: "Business", items: [{ href: "/customers", label: "Customers", icon: User }] },
+  { section: "Settings", items: [
+    { href: "/settings/company", label: "Company Settings", icon: Target },
+    { href: "/settings/data", label: "Data & Backup", icon: Database },
+    { href: "/settings", label: "Settings", icon: Settings },
+  ] },
+];
+
+const isActiveHref = (path: string, href: string) => {
+  if (href === "/") return path === "/";
+  if (href === "/projects") return path.startsWith("/project");
+  if (href === "/logs") return path.startsWith("/log");
+  if (href === "/customers") return path.startsWith("/customer");
+  return path === href;
+};
+
+function initials(name: string) {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "MW";
+}
+
+function Sidebar({ collapsed, onNavigate, onToggle, mobile }: { collapsed: boolean; onNavigate?: () => void; onToggle?: () => void; mobile?: boolean }) {
+  const path = usePathname();
+  const settings = useSettings();
+  return (
+    <nav className="flex h-full flex-col" aria-label="Main">
+      <div className={cn("flex items-center gap-3 border-b border-line pb-4", collapsed ? "justify-center px-2 pt-4" : "px-5 pt-5")}>
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-hover text-sm font-bold text-ink-2">{initials(settings.companyName)}</div>
+        {!collapsed && (
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[17px] font-bold">{settings.companyName}</p>
+            <p className="truncate text-sm text-muted">Reconstruction Management</p>
+          </div>
+        )}
+        {mobile && <button type="button" aria-label="Close menu" onClick={onNavigate} className="rounded-xl p-2 hover:bg-hover"><X size={20} /></button>}
+      </div>
+      <div className="no-scrollbar flex-1 overflow-y-auto px-3 py-3">
+        {NAV.map((g) => (
+          <div key={g.section} className="mb-3">
+            {!collapsed && <p className="px-3 pb-1 pt-2 text-[13px] font-semibold text-muted">{g.section}</p>}
+            {collapsed && <div className="mx-3 my-2 border-t border-line" />}
+            {g.items.map((it) => {
+              const active = isActiveHref(path, it.href);
+              return (
+                <Link key={it.href} href={it.href} onClick={onNavigate} title={collapsed ? it.label : undefined}
+                  className={cn("flex h-11 items-center gap-3 rounded-xl px-3 text-[16px] font-semibold transition",
+                    collapsed && "justify-center px-0", active ? "bg-hover text-ink" : "text-ink-2 hover:bg-hover/60")}>
+                  <it.icon size={21} strokeWidth={1.8} className="shrink-0" />
+                  {!collapsed && <span className="truncate">{it.label}</span>}
+                </Link>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+      {onToggle && (
+        <div className="border-t border-line p-3">
+          <button type="button" onClick={onToggle} className={cn("flex h-10 w-full items-center gap-3 rounded-xl px-3 text-sm font-semibold text-muted hover:bg-hover", collapsed && "justify-center px-0")} aria-label={collapsed ? "Expand menu" : "Collapse menu"}>
+            {collapsed ? <PanelLeftOpen size={19} /> : <><PanelLeftClose size={19} /> Collapse</>}
+          </button>
+        </div>
+      )}
+    </nav>
+  );
+}
+
+export function AppShell({ children }: { children: ReactNode }) {
+  const [collapsed, setCollapsed] = useState(false);
+  const [drawer, setDrawer] = useState(false);
+  const [search, setSearch] = useState(false);
+  const [quickAdd, setQuickAdd] = useState(false);
+  const [qu, setQu] = useState<{ open: boolean; projectId?: ID }>({ open: false });
+  const [photo, setPhoto] = useState<{ open: boolean; init?: { projectId?: ID; files?: File[]; logId?: ID; taskId?: ID } }>({ open: false });
+  const [proj, setProj] = useState<{ open: boolean; id?: ID }>({ open: false });
+  const [task, setTask] = useState<{ open: boolean; init?: Partial<Task> & { id?: ID } }>({ open: false });
+  const [cust, setCust] = useState<{ open: boolean; id?: ID; onSaved?: (id: ID) => void }>({ open: false });
+  const [toastMsg, setToastMsg] = useState("");
+  const [ready, setReady] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const pickCtx = useRef<{ projectId?: ID; logId?: ID; taskId?: ID }>({});
+  const path = usePathname();
+  const router = useRouter();
+
+  useEffect(() => {
+    try { setCollapsed(localStorage.getItem("sidebar-collapsed") === "1"); } catch {}
+    navigator.storage?.persist?.().catch(() => {}); // ask the browser not to evict local data
+    seedIfNeeded().catch(console.error).finally(() => setReady(true));
+    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }, []);
+  useEffect(() => setDrawer(false), [path]);
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if ((e.key === "/" || (e.key === "k" && (e.metaKey || e.ctrlKey))) && !["INPUT", "TEXTAREA", "SELECT"].includes(tag)) { e.preventDefault(); setSearch(true); }
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, []);
+
+  const toggle = () => setCollapsed((c) => { try { localStorage.setItem("sidebar-collapsed", c ? "0" : "1"); } catch {} return !c; });
+  const toast = useCallback((m: string) => { setToastMsg(m); setTimeout(() => setToastMsg(""), 2500); }, []);
+
+  const ui: UIActions = useMemo(() => ({
+    openSearch: () => setSearch(true),
+    openQuickAdd: () => setQuickAdd(true),
+    openQuickUpdate: (projectId) => setQu({ open: true, projectId }),
+    openPhotoUpload: (init) => setPhoto({ open: true, init }),
+    pickPhotos: (opts) => {
+      pickCtx.current = { projectId: opts?.projectId, logId: opts?.logId, taskId: opts?.taskId };
+      const el = fileRef.current!;
+      if (opts?.camera) el.setAttribute("capture", "environment"); else el.removeAttribute("capture");
+      el.value = "";
+      el.click();
+    },
+    openProjectForm: (id) => setProj({ open: true, id }),
+    openTaskForm: (init) => setTask({ open: true, init }),
+    openCustomerForm: (id, onSaved) => setCust({ open: true, id, onSaved }),
+    toast,
+  }), [toast]);
+
+  return (
+    <UICtx.Provider value={ui}>
+      <div className="min-h-dvh md:flex">
+        <aside className={cn("sticky top-0 hidden h-dvh shrink-0 border-r border-line bg-sidebar transition-[width] md:block", collapsed ? "w-[76px]" : "w-[272px]")}>
+          <Sidebar collapsed={collapsed} onToggle={toggle} />
+        </aside>
+
+        {drawer && (
+          <div className="fixed inset-0 z-40 md:hidden">
+            <div className="absolute inset-0 bg-ink/40" onClick={() => setDrawer(false)} />
+            <aside className="absolute inset-y-0 left-0 w-[86%] max-w-[320px] rounded-r-3xl bg-sidebar shadow-xl">
+              <Sidebar collapsed={false} mobile onNavigate={() => setDrawer(false)} />
+            </aside>
+          </div>
+        )}
+
+        <div className="min-w-0 flex-1">
+          <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-bg/90 px-2 backdrop-blur md:hidden">
+            <button type="button" aria-label="Open menu" onClick={() => setDrawer(true)} className="rounded-xl p-2.5 hover:bg-hover"><Menu size={22} /></button>
+            <Link href="/" className="flex-1 truncate text-[17px] font-bold">Reconstruction</Link>
+          </header>
+          <header className="sticky top-0 z-30 hidden h-16 items-center justify-end gap-2 border-b border-line bg-bg/90 px-6 backdrop-blur md:flex">
+            <button type="button" onClick={() => setSearch(true)} className="flex h-10 w-72 items-center gap-2 rounded-xl border border-line bg-card px-3 text-sm text-muted hover:border-line-strong">
+              <Search size={16} /> Search jobs, customers, notes… <kbd className="ml-auto rounded border border-line px-1.5 text-xs">/</kbd>
+            </button>
+            <button type="button" onClick={() => ui.openQuickUpdate()} className="flex h-10 items-center gap-2 rounded-xl border border-line bg-card px-3 text-sm font-semibold hover:bg-hover"><ClipboardList size={16} /> Update</button>
+            <button type="button" onClick={() => ui.pickPhotos()} className="flex h-10 items-center gap-2 rounded-xl border border-line bg-card px-3 text-sm font-semibold hover:bg-hover"><Camera size={16} /> Photo</button>
+            <button type="button" onClick={() => setQuickAdd(true)} className="flex h-10 items-center gap-2 rounded-xl bg-ink px-4 text-sm font-semibold text-white hover:bg-ink-2"><Plus size={16} /> Quick add</button>
+          </header>
+          <main className="mx-auto w-full max-w-6xl px-4 pb-32 pt-5 md:px-8 md:pb-12 md:pt-7">
+            {ready ? children : null}
+          </main>
+        </div>
+      </div>
+
+      {/* Floating mobile action bar */}
+      <div className="pb-safe pointer-events-none fixed inset-x-0 bottom-3 z-30 flex justify-center md:hidden">
+        <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-line bg-card/95 p-1.5 shadow-lg backdrop-blur">
+          <button type="button" onClick={() => setSearch(true)} aria-label="Search" className="flex h-12 w-14 flex-col items-center justify-center rounded-full text-ink-2 hover:bg-hover"><Search size={21} /><span className="text-[10px] font-semibold">Search</span></button>
+          <button type="button" onClick={() => ui.pickPhotos({ camera: true })} aria-label="Camera" className="mx-1 flex h-14 w-14 items-center justify-center rounded-full bg-ink text-white shadow-md active:scale-95"><Camera size={24} /></button>
+          <button type="button" onClick={() => setQuickAdd(true)} aria-label="Quick add" className="flex h-12 w-14 flex-col items-center justify-center rounded-full text-ink-2 hover:bg-hover"><Plus size={21} /><span className="text-[10px] font-semibold">Add</span></button>
+        </div>
+      </div>
+
+      <input ref={fileRef} type="file" accept="image/*" multiple hidden
+        onChange={(e) => { const files = Array.from(e.target.files ?? []); if (files.length) setPhoto({ open: true, init: { ...pickCtx.current, files } }); }} />
+
+      <SearchSheet open={search} onClose={() => setSearch(false)} />
+      <QuickAddSheet open={quickAdd} onClose={() => setQuickAdd(false)} />
+      <QuickUpdateSheet open={qu.open} projectId={qu.projectId} onClose={() => setQu({ open: false })} />
+      <PhotoUploadSheet open={photo.open} initial={photo.init} onClose={() => setPhoto({ open: false })} />
+      <ProjectFormSheet open={proj.open} id={proj.id} onClose={() => setProj({ open: false })}
+        onSaved={(id) => { if (!proj.id) router.push(`/project?id=${id}`); }} />
+      <TaskFormSheet open={task.open} initial={task.init} onClose={() => setTask({ open: false })} />
+      <CustomerFormSheet open={cust.open} id={cust.id} onSaved={cust.onSaved} onClose={() => setCust({ open: false })} />
+
+      {toastMsg && (
+        <div role="status" className="fixed inset-x-0 bottom-24 z-[70] flex justify-center md:bottom-8">
+          <div className="rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-white shadow-lg">{toastMsg}</div>
+        </div>
+      )}
+    </UICtx.Provider>
+  );
+}

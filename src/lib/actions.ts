@@ -6,9 +6,12 @@ import { store, uid } from "./data";
 import { addDays, today } from "./dates";
 import { phaseProgress, taskProgress } from "./derive";
 import { makeThumbnail } from "./images";
+import { exifCaptureTime } from "./exif";
+import { fromLocalInput } from "./dates";
 import type {
-  Activity, Customer, DailyLog, ID, Phase, Photo, Project, Task,
+  Activity, Contact, Customer, DailyLog, DocFile, ID, Phase, Photo, Project, ScheduleEvent, Task,
 } from "./types";
+import { EVENT_TYPES } from "./types";
 
 const now = () => new Date().toISOString();
 
@@ -82,7 +85,8 @@ export async function duplicateProject(id: ID) {
 }
 
 export async function deleteProject(id: ID) {
-  for (const t of ["phases", "logs", "tasks"] as const) {
+  for (const d of (await store.list("documents")).filter((d) => d.projectId === id)) await deleteDocument(d.id, true);
+  for (const t of ["phases", "logs", "tasks", "events"] as const) {
     for (const r of (await store.list(t)).filter((r) => r.projectId === id)) await store.remove(t, r.id);
   }
   for (const ph of (await store.list("photos")).filter((p) => p.projectId === id)) await deletePhoto(ph.id, true);
@@ -255,7 +259,7 @@ export async function deleteTask(id: ID) {
 
 export async function addPhotos(
   projectId: ID, files: File[],
-  meta: { category?: string; description?: string; logId?: ID; taskId?: ID; phaseId?: ID; sample?: boolean } = {},
+  meta: { category?: string; description?: string; logId?: ID; taskId?: ID; phaseId?: ID; sample?: boolean; lat?: number; lng?: number } = {},
 ) {
   if (!projectId) throw new Error("Choose a project");
   const out: Photo[] = [];
@@ -263,10 +267,12 @@ export async function addPhotos(
     const fileId = await store.putFile(f);
     const thumb = await makeThumbnail(f);
     const thumbId = thumb === f ? fileId : await store.putFile(thumb);
+    const exif = await exifCaptureTime(f);
     const photo: Photo = {
       id: uid(), projectId, fileId, thumbId, fileName: f.name || "photo.jpg", mime: f.type,
       description: meta.description ?? "", category: meta.category ?? "During",
-      takenAt: f.lastModified ? new Date(f.lastModified).toISOString() : undefined,
+      takenAt: exif ? fromLocalInput(exif) : f.lastModified ? new Date(f.lastModified).toISOString() : undefined,
+      lat: meta.lat, lng: meta.lng,
       uploadedAt: now(), favorite: false, logId: meta.logId, taskId: meta.taskId, phaseId: meta.phaseId,
       sample: meta.sample,
     };
@@ -326,7 +332,93 @@ export async function deleteCustomer(id: ID) {
 
 export async function removeSampleData() {
   for (const p of (await store.list("projects")).filter((p) => p.sample)) await deleteProject(p.id);
-  for (const t of ["customers", "tasks", "logs", "phases", "activity"] as const) {
+  for (const d of (await store.list("documents")).filter((d) => d.sample)) await deleteDocument(d.id, true);
+  for (const t of ["customers", "tasks", "logs", "phases", "activity", "events", "contacts"] as const) {
     for (const r of (await store.list(t)).filter((r) => r.sample)) await store.remove(t, r.id);
   }
+}
+
+/* ---------------- Schedule ---------------- */
+
+export function blankEvent(init: Partial<ScheduleEvent> = {}): ScheduleEvent {
+  const t = now();
+  return {
+    id: uid(), title: "", type: "work", date: today(), time: "08:00", durationMin: 60, location: "",
+    contractor: "", notes: "", done: false, remind: true, createdAt: t, updatedAt: t, ...init,
+  };
+}
+
+export async function saveEvent(e: ScheduleEvent) {
+  if (!e.title.trim()) throw new Error("Event title is required");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date)) throw new Error("Choose a date");
+  if (e.durationMin < 0) throw new Error("Duration can't be negative");
+  const prev = await store.get("events", e.id);
+  await store.put("events", { ...e, updatedAt: now() });
+  const label = EVENT_TYPES.find((x) => x.key === e.type)?.label ?? "Event";
+  if (!prev) {
+    await logActivity({ kind: "event", action: "created", projectId: e.projectId, refId: e.id, text: `Scheduled ${label.toLowerCase()}: ${e.title} (${e.date}${e.time ? " " + e.time : ""})`, sample: e.sample });
+  } else if (prev.date !== e.date || prev.time !== e.time) {
+    await logActivity({ kind: "event", action: "rescheduled", projectId: e.projectId, refId: e.id, text: `Rescheduled ${e.title}: ${prev.date}${prev.time ? " " + prev.time : ""} → ${e.date}${e.time ? " " + e.time : ""}` });
+  }
+  return e;
+}
+
+export async function deleteEvent(id: ID) {
+  const e = await store.get("events", id);
+  if (!e) return;
+  await store.remove("events", id);
+  await logActivity({ kind: "event", action: "deleted", projectId: e.projectId, text: `Removed event ${e.title}` });
+}
+
+/* ---------------- Contacts ---------------- */
+
+export function blankContact(): Contact {
+  const t = now();
+  return { id: uid(), name: "", company: "", trade: "", phone: "", email: "", notes: "", createdAt: t, updatedAt: t };
+}
+
+export async function saveContact(c: Contact) {
+  if (!c.name.trim() && !c.company.trim()) throw new Error("Enter a name or company");
+  const prev = await store.get("contacts", c.id);
+  await store.put("contacts", { ...c, updatedAt: now() });
+  if (!prev) await logActivity({ kind: "contact", action: "created", refId: c.id, text: `Added contact ${c.name || c.company}`, sample: c.sample });
+  return c;
+}
+
+export async function deleteContact(id: ID) {
+  await store.remove("contacts", id);
+  for (const e of (await store.list("events")).filter((e) => e.contactId === id)) await store.put("events", { ...e, contactId: undefined });
+  for (const p of (await store.list("projects")).filter((p) => p.contactIds?.includes(id))) {
+    await store.put("projects", { ...p, contactIds: p.contactIds!.filter((x) => x !== id) });
+  }
+}
+
+/* ---------------- Documents ---------------- */
+
+export async function addDocuments(files: File[], meta: Partial<DocFile> & { category: string }) {
+  const out: DocFile[] = [];
+  for (const f of files) {
+    const fileId = await store.putFile(f);
+    const d: DocFile = {
+      id: uid(), fileId, name: f.name || "document", mime: f.type || "application/octet-stream", size: f.size,
+      notes: "", uploadedAt: now(), ...meta,
+    };
+    await store.put("documents", d);
+    out.push(d);
+  }
+  if (out.length) await logActivity({ kind: "document", action: "created", projectId: meta.projectId, refId: out[0].id, text: `Added ${out.length === 1 ? `document ${out[0].name}` : `${out.length} documents`}`, sample: meta.sample });
+  return out;
+}
+
+export async function updateDocument(id: ID, patch: Partial<DocFile>) {
+  const d = await store.get("documents", id);
+  if (d) await store.put("documents", { ...d, ...patch });
+}
+
+export async function deleteDocument(id: ID, quiet = false) {
+  const d = await store.get("documents", id);
+  if (!d) return;
+  await store.remove("documents", id);
+  await store.removeFile(d.fileId);
+  if (!quiet) await logActivity({ kind: "document", action: "deleted", projectId: d.projectId, text: `Deleted document ${d.name}` });
 }

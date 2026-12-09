@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useContext } from "react";
-import type { ID, Task } from "@/lib/types";
+import type { DocFile, ID, ScheduleEvent, Task } from "@/lib/types";
 
 export interface UIActions {
   openSearch(): void;
@@ -12,6 +12,9 @@ export interface UIActions {
   openProjectForm(id?: ID): void;
   openTaskForm(task?: Partial<Task> & { id?: ID }): void;
   openCustomerForm(id?: ID, onSaved?: (id: ID) => void): void;
+  openEventForm(event?: Partial<ScheduleEvent> & { id?: ID }): void;
+  openContactForm(id?: ID, onSaved?: (id: ID) => void): void;
+  openDocUpload(init?: Partial<DocFile> & { files?: File[] }): void;
   toast(msg: string): void;
 }
 

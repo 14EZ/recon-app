@@ -1,5 +1,5 @@
 import { dayKey, today } from "./dates";
-import type { Customer, DailyLog, Phase, Project, Settings, Task } from "./types";
+import type { Customer, DailyLog, Phase, Project, ScheduleEvent, Settings, Task } from "./types";
 
 export function statusDef(settings: Settings, name: string) {
   return settings.statuses.find((s) => s.name === name) ?? { name, color: "#8a8478", active: false };
@@ -71,4 +71,48 @@ export function projectMatches(q: string, p: Project, customers: Customer[]) {
 export function logText(l: DailyLog) {
   return [l.workCompleted, l.workInProgress, l.workers, l.materials, l.problems, l.delays, l.inspections,
     l.customerRequests, l.additionalWork, l.tomorrowPlan, l.notes].filter(Boolean).join(" · ");
+}
+
+/* ---------------- Schedule ---------------- */
+
+const toMin = (t?: string) => (t ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)) : 0);
+/** [start, end) in minutes since the event's date midnight. All-day events span the whole day. */
+export function eventSpan(e: ScheduleEvent): [number, number] {
+  if (!e.time) return [0, 24 * 60];
+  const s = toMin(e.time);
+  return [s, s + Math.max(e.durationMin, 1)];
+}
+
+/** Map of event id → ids of other events overlapping it (same date, overlapping time). */
+export function findOverlaps(events: ScheduleEvent[]) {
+  const out = new Map<string, string[]>();
+  const byDay = new Map<string, ScheduleEvent[]>();
+  for (const e of events) if (!e.done) byDay.set(e.date, [...(byDay.get(e.date) ?? []), e]);
+  for (const list of byDay.values()) {
+    for (let i = 0; i < list.length; i++) {
+      for (let j = i + 1; j < list.length; j++) {
+        const [a0, a1] = eventSpan(list[i]);
+        const [b0, b1] = eventSpan(list[j]);
+        // All-day items (milestones, reminders) don't block timed work.
+        if (!list[i].time || !list[j].time) continue;
+        if (a0 < b1 && b0 < a1) {
+          out.set(list[i].id, [...(out.get(list[i].id) ?? []), list[j].id]);
+          out.set(list[j].id, [...(out.get(list[j].id) ?? []), list[i].id]);
+        }
+      }
+    }
+  }
+  return out;
+}
+
+export const sortEvents = (a: ScheduleEvent, b: ScheduleEvent) =>
+  a.date.localeCompare(b.date) || (a.time ?? "").localeCompare(b.time ?? "");
+
+/* ---------------- Map ---------------- */
+
+export function distanceMiles(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  const R = 3958.8, rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
 }

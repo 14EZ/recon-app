@@ -8,7 +8,7 @@ create table if not exists settings (id text primary key, data jsonb not null, u
 do $$
 declare t text;
 begin
-  foreach t in array array['projects','phases','logs','tasks','photos','customers','activity'] loop
+  foreach t in array array['projects','phases','logs','tasks','photos','customers','activity','events','contacts','documents'] loop
     execute format('create table if not exists %I (
       id text primary key,
       project_id text generated always as (data->>''projectId'') stored,

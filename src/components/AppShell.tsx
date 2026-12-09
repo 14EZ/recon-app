@@ -1,23 +1,23 @@
 "use client";
 import {
-  Camera, CircleCheck, ClipboardList, Database, Image as ImageIcon, LayoutGrid, ListChecks, MapPin,
-  Menu, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Target, User, X,
+  Bell, Calendar, Camera, CircleCheck, ClipboardList, Columns2, Folder, HardDriveDownload, Image as ImageIcon, LayoutGrid, ListChecks,
+  Map as MapIcon, MapPin, Menu, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, SquareUser, Target, User, X,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { seedIfNeeded } from "@/lib/data/seed";
 import { useSettings } from "@/lib/hooks";
-import type { ID, Task } from "@/lib/types";
+import type { DocFile, ID, ScheduleEvent, Task } from "@/lib/types";
+import { ContactFormSheet, DocUploadSheet, EventFormSheet } from "./forms2";
 import { CustomerFormSheet, PhotoUploadSheet, ProjectFormSheet, QuickUpdateSheet, TaskFormSheet } from "./forms";
 import { QuickAddSheet, SearchSheet } from "./overlays";
+import { ReminderEngine } from "./ReminderEngine";
 import { cn } from "./ui";
 import { UICtx, type UIActions } from "./ui-context";
 
 type NavItem = { href: string; label: string; icon: typeof LayoutGrid };
-// Mirrors the navigation mockup. Phase 2/3 items (Schedule, Map, Contacts, Documents,
-// Portfolio, Before & After, Notifications) are intentionally hidden until built.
-// Sign Out is omitted: this build has no login.
+// Mirrors the navigation mockup. Sign Out is omitted: this build has no login (owner's decision).
 const NAV: { section: string; items: NavItem[] }[] = [
   { section: "Home", items: [{ href: "/", label: "Dashboard", icon: LayoutGrid }, { href: "/my-stuff", label: "My Stuff", icon: CircleCheck }] },
   { section: "Work", items: [
@@ -25,11 +25,22 @@ const NAV: { section: string; items: NavItem[] }[] = [
     { href: "/logs", label: "Daily Logs", icon: ClipboardList },
     { href: "/tasks", label: "Tasks", icon: ListChecks },
     { href: "/photos", label: "Photos", icon: ImageIcon },
+    { href: "/schedule", label: "Schedule", icon: Calendar },
+    { href: "/map", label: "Map", icon: MapIcon },
   ] },
-  { section: "Business", items: [{ href: "/customers", label: "Customers", icon: User }] },
+  { section: "Business", items: [
+    { href: "/customers", label: "Customers", icon: User },
+    { href: "/contacts", label: "Contacts", icon: SquareUser },
+    { href: "/documents", label: "Documents", icon: Folder },
+  ] },
+  { section: "Marketing", items: [
+    { href: "/portfolio", label: "Portfolio", icon: ImageIcon },
+    { href: "/before-after", label: "Before & After", icon: Columns2 },
+  ] },
   { section: "Settings", items: [
     { href: "/settings/company", label: "Company Settings", icon: Target },
-    { href: "/settings/data", label: "Data & Backup", icon: Database },
+    { href: "/notifications", label: "Notifications", icon: Bell },
+    { href: "/settings/data", label: "Data & Backup", icon: HardDriveDownload },
     { href: "/settings", label: "Settings", icon: Settings },
   ] },
 ];
@@ -101,6 +112,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [proj, setProj] = useState<{ open: boolean; id?: ID }>({ open: false });
   const [task, setTask] = useState<{ open: boolean; init?: Partial<Task> & { id?: ID } }>({ open: false });
   const [cust, setCust] = useState<{ open: boolean; id?: ID; onSaved?: (id: ID) => void }>({ open: false });
+  const [evt, setEvt] = useState<{ open: boolean; init?: Partial<ScheduleEvent> & { id?: ID } }>({ open: false });
+  const [contact, setContact] = useState<{ open: boolean; id?: ID; onSaved?: (id: ID) => void }>({ open: false });
+  const [doc, setDoc] = useState<{ open: boolean; init?: Partial<DocFile> & { files?: File[] } }>({ open: false });
   const [toastMsg, setToastMsg] = useState("");
   const [ready, setReady] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -142,6 +156,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     openProjectForm: (id) => setProj({ open: true, id }),
     openTaskForm: (init) => setTask({ open: true, init }),
     openCustomerForm: (id, onSaved) => setCust({ open: true, id, onSaved }),
+    openEventForm: (init) => setEvt({ open: true, init }),
+    openContactForm: (id, onSaved) => setContact({ open: true, id, onSaved }),
+    openDocUpload: (init) => setDoc({ open: true, init }),
     toast,
   }), [toast]);
 
@@ -192,6 +209,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <input ref={fileRef} type="file" accept="image/*" multiple hidden
         onChange={(e) => { const files = Array.from(e.target.files ?? []); if (files.length) setPhoto({ open: true, init: { ...pickCtx.current, files } }); }} />
 
+      {ready && <ReminderEngine />}
       <SearchSheet open={search} onClose={() => setSearch(false)} />
       <QuickAddSheet open={quickAdd} onClose={() => setQuickAdd(false)} />
       <QuickUpdateSheet open={qu.open} projectId={qu.projectId} onClose={() => setQu({ open: false })} />
@@ -200,6 +218,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         onSaved={(id) => { if (!proj.id) router.push(`/project?id=${id}`); }} />
       <TaskFormSheet open={task.open} initial={task.init} onClose={() => setTask({ open: false })} />
       <CustomerFormSheet open={cust.open} id={cust.id} onSaved={cust.onSaved} onClose={() => setCust({ open: false })} />
+      <EventFormSheet open={evt.open} initial={evt.init} onClose={() => setEvt({ open: false })} />
+      <ContactFormSheet open={contact.open} id={contact.id} onSaved={contact.onSaved} onClose={() => setContact({ open: false })} />
+      <DocUploadSheet open={doc.open} initial={doc.init} onClose={() => setDoc({ open: false })} />
 
       {toastMsg && (
         <div role="status" className="fixed inset-x-0 bottom-24 z-[70] flex justify-center md:bottom-8">

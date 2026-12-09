@@ -1,13 +1,17 @@
 "use client";
 import {
-  Archive, ArchiveRestore, ArrowLeft, Camera, ClipboardList, Copy, Ellipsis, ListChecks, Mail, MapPin,
-  Navigation, Pencil, Phone, Plus, Star, Trash2,
+  Archive, ArchiveRestore, ArrowLeft, Calendar, Camera, ClipboardList, Copy, Ellipsis, FilePlus2, ListChecks, Mail, MapPin,
+  Navigation, Pencil, Phone, Plus, Star, Trash2, X,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { ActivityFeed, PriorityBadge, TaskRow, Thumb } from "@/components/bits";
 import { LogCard } from "@/components/LogCard";
+import { DocList } from "@/components/Documents";
+import { EventChip } from "@/components/schedule";
+import { appleDirections, googleDirections } from "@/lib/geo";
+import { findOverlaps, sortEvents } from "@/lib/derive";
 import { PhotoGrid } from "@/components/overlays";
 import { PhaseList } from "@/components/Phases";
 import { Button, Card, Empty, LinkButton, Loading, Progress, SectionTitle, Select, Tabs, cn } from "@/components/ui";
@@ -19,7 +23,7 @@ import { useQuery, useRow, useSettings, useTable } from "@/lib/hooks";
 import { store } from "@/lib/data";
 import { TASK_STATUSES } from "@/lib/types";
 
-type Tab = "overview" | "logs" | "tasks" | "photos";
+type Tab = "overview" | "logs" | "tasks" | "photos" | "schedule" | "documents";
 
 function ProjectWorkspace() {
   const sp = useSearchParams();
@@ -30,13 +34,16 @@ function ProjectWorkspace() {
   const project = useRow("projects", id);
   const all = useQuery(async () => {
     if (!id) return null;
-    const [phases, tasks, logs, photos, activity, customers] = await Promise.all([
+    const [phases, tasks, logs, photos, activity, customers, events, documents, contacts] = await Promise.all([
       store.list("phases"), store.list("tasks"), store.list("logs"), store.list("photos"), store.list("activity"), store.list("customers"),
+      store.list("events"), store.list("documents"), store.list("contacts"),
     ]);
     return {
       phases: phases.filter((x) => x.projectId === id), tasks: tasks.filter((x) => x.projectId === id),
       logs: logs.filter((x) => x.projectId === id).sort((a, b) => b.at.localeCompare(a.at)),
       photos: photos.filter((x) => x.projectId === id), activity: activity.filter((x) => x.projectId === id), customers,
+      events: events.filter((x) => x.projectId === id).sort(sortEvents), allEvents: events,
+      documents: documents.filter((x) => x.projectId === id), contacts,
     };
   }, [id]);
   const projects = useTable("projects") ?? [];
@@ -52,7 +59,10 @@ function ProjectWorkspace() {
   const missing = missingUpdates([project], all.logs, settings).length > 0;
   const phone = project.contactPhone || customer?.phone;
   const email = project.contactEmail || customer?.email;
-  const maps = project.address ? `https://maps.google.com/?q=${encodeURIComponent(project.address)}` : undefined;
+  const hasPlace = !!project.address || project.lat != null;
+  const linked = all.contacts.filter((c) => project.contactIds?.includes(c.id));
+  const overlaps = findOverlaps(all.allEvents);
+  const upcomingEvents = all.events.filter((e) => e.date >= today() && !e.done);
   const openTasks = all.tasks.filter((t) => t.status !== "done");
   const doneTasks = all.tasks.filter((t) => t.status === "done");
 
@@ -117,7 +127,9 @@ function ProjectWorkspace() {
           <Button size="sm" onClick={() => ui.pickPhotos({ projectId: project.id })}><Camera size={16} /> Photo</Button>
           <Button size="sm" onClick={() => ui.openTaskForm({ projectId: project.id })}><ListChecks size={16} /> Task</Button>
           <LinkButton size="sm" href={`/log?project=${project.id}`}><Plus size={16} /> Full log</LinkButton>
-          {maps && <a href={maps} target="_blank" rel="noreferrer" className="inline-flex h-9 shrink-0 items-center gap-2 rounded-xl border border-line bg-card px-3 text-sm font-semibold hover:bg-hover"><Navigation size={16} /> Directions</a>}
+          <Button size="sm" onClick={() => ui.openEventForm({ projectId: project.id, location: project.address })}><Calendar size={16} /> Event</Button>
+          {hasPlace && <a href={googleDirections(project.address, project)} target="_blank" rel="noreferrer" className="inline-flex h-9 shrink-0 items-center gap-2 rounded-xl border border-line bg-card px-3 text-sm font-semibold hover:bg-hover"><Navigation size={16} /> Google Maps</a>}
+          {hasPlace && <a href={appleDirections(project.address, project)} target="_blank" rel="noreferrer" className="inline-flex h-9 shrink-0 items-center gap-2 rounded-xl border border-line bg-card px-3 text-sm font-semibold hover:bg-hover"><Navigation size={16} /> Apple Maps</a>}
           {phone && <a href={`tel:${phone}`} className="inline-flex h-9 shrink-0 items-center gap-2 rounded-xl border border-line bg-card px-3 text-sm font-semibold hover:bg-hover"><Phone size={16} /> Call</a>}
         </div>
       </Card>
@@ -125,6 +137,7 @@ function ProjectWorkspace() {
       <Tabs value={tab} onChange={setTab} tabs={[
         { key: "overview", label: "Overview" }, { key: "logs", label: "Daily Logs", count: all.logs.length },
         { key: "tasks", label: "Tasks", count: openTasks.length }, { key: "photos", label: "Photos", count: all.photos.length },
+        { key: "schedule", label: "Schedule", count: upcomingEvents.length }, { key: "documents", label: "Documents", count: all.documents.length },
       ]} />
 
       <div className="pt-5">
@@ -163,6 +176,13 @@ function ProjectWorkspace() {
                 <SectionTitle action={<button type="button" onClick={() => setTab("tasks")} className="text-sm font-semibold hover:underline">All</button>}>Open tasks</SectionTitle>
                 {openTasks.length ? openTasks.slice(0, 5).map((t) => <TaskRow key={t.id} task={t} showProject={false} />) : <p className="text-sm text-muted">No open tasks.</p>}
               </Card>
+              <Card className="p-4">
+                <SectionTitle action={<button type="button" onClick={() => setTab("schedule")} className="text-sm font-semibold hover:underline">All</button>}>Coming up</SectionTitle>
+                {upcomingEvents.length ? <div className="space-y-1.5">{upcomingEvents.slice(0, 4).map((e) => (
+                  <div key={e.id} className="flex items-center gap-2"><span className="w-14 shrink-0 text-xs font-semibold text-muted">{fmtDay(e.date).replace(/, \d{4}$/, "")}</span><div className="min-w-0 flex-1"><EventChip e={e} projects={[project]} conflict={overlaps.has(e.id)} /></div></div>
+                ))}</div> : <p className="text-sm text-muted">Nothing scheduled.</p>}
+              </Card>
+              <ContactsCard projectId={project.id} linked={linked} all={all.contacts} contactIds={project.contactIds ?? []} />
             </div>
           </div>
         )}
@@ -194,6 +214,31 @@ function ProjectWorkspace() {
           </div>
         )}
 
+        {tab === "schedule" && (
+          <div>
+            <div className="mb-3 flex gap-2"><Button variant="primary" onClick={() => ui.openEventForm({ projectId: project.id, location: project.address })}><Plus size={17} /> Schedule event</Button>
+              <LinkButton href="/schedule">Open calendar</LinkButton></div>
+            {all.events.length ? (
+              <div className="space-y-2">
+                {all.events.map((e) => (
+                  <div key={e.id} className={cn("flex items-center gap-3", e.date < today() && "opacity-60")}>
+                    <span className="w-24 shrink-0 text-sm font-semibold text-muted">{fmtDay(e.date)}</span>
+                    <div className="min-w-0 flex-1"><EventChip e={e} projects={[project]} conflict={overlaps.has(e.id)} /></div>
+                  </div>
+                ))}
+              </div>
+            ) : <Empty title="Nothing scheduled">Schedule work days, subcontractor visits, deliveries, inspections and walkthroughs.</Empty>}
+          </div>
+        )}
+
+        {tab === "documents" && (
+          <div>
+            <div className="mb-3 flex gap-2"><Button variant="primary" onClick={() => ui.openDocUpload({ projectId: project.id, customerId: project.customerId })}><FilePlus2 size={17} /> Add documents</Button></div>
+            {all.documents.length ? <Card className="px-4 py-1"><DocList docs={all.documents} showProject={false} /></Card>
+              : <Empty title="No documents yet">Contracts, permits, inspection records, drawings, product specs and warranties for this job.</Empty>}
+          </div>
+        )}
+
         {tab === "photos" && (
           <div>
             <div className="mb-3 flex gap-2">
@@ -205,6 +250,38 @@ function ProjectWorkspace() {
         )}
       </div>
     </div>
+  );
+}
+
+function ContactsCard({ projectId, linked, all, contactIds }: { projectId: string; linked: import("@/lib/types").Contact[]; all: import("@/lib/types").Contact[]; contactIds: string[] }) {
+  const ui = useUI();
+  const available = all.filter((c) => !contactIds.includes(c.id)).sort((a, b) => (a.company || a.name).localeCompare(b.company || b.name));
+  const link = (id: string) => id && updateProject(projectId, { contactIds: [...contactIds, id] }, true);
+  return (
+    <Card className="p-4">
+      <SectionTitle>Subs & suppliers</SectionTitle>
+      {linked.length ? (
+        <ul className="mb-3 space-y-2">
+          {linked.map((c) => (
+            <li key={c.id} className="flex items-center gap-2">
+              <button type="button" onClick={() => ui.openContactForm(c.id)} className="min-w-0 flex-1 text-left">
+                <span className="block truncate font-semibold">{c.company || c.name}</span>
+                <span className="block truncate text-xs text-muted">{[c.trade, c.company && c.name].filter(Boolean).join(" · ")}</span>
+              </button>
+              {c.phone && <a href={`tel:${c.phone}`} aria-label={`Call ${c.name || c.company}`} className="rounded-lg p-2 hover:bg-hover"><Phone size={16} /></a>}
+              <button type="button" aria-label="Unlink" onClick={() => updateProject(projectId, { contactIds: contactIds.filter((x) => x !== c.id) }, true)} className="rounded-lg p-2 text-muted hover:bg-hover"><X size={16} /></button>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="mb-3 text-sm text-muted">No contacts linked.</p>}
+      <div className="flex gap-2">
+        <Select value="" onChange={(e) => link(e.target.value)} aria-label="Link a contact" className="h-9 py-0 text-sm">
+          <option value="">Link a contact…</option>
+          {available.map((c) => <option key={c.id} value={c.id}>{[c.company, c.name].filter(Boolean).join(" – ")}{c.trade ? ` (${c.trade})` : ""}</option>)}
+        </Select>
+        <Button size="sm" onClick={() => ui.openContactForm(undefined, (id) => link(id))} aria-label="New contact"><Plus size={16} /></Button>
+      </div>
+    </Card>
   );
 }
 

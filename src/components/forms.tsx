@@ -10,7 +10,7 @@ import { useSettings, useTable } from "@/lib/hooks";
 import type { Customer, ID, Project, Task } from "@/lib/types";
 import { PRIORITIES, TASK_STATUSES } from "@/lib/types";
 import { DictateButton, appendText } from "./Dictate";
-import { Button, ErrorText, Field, Input, Select, Sheet, Textarea, cn } from "./ui";
+import { Button, ErrorText, Field, FloatInput, FloatSelect, FloatTextarea, Input, Select, Sheet, Textarea, cn } from "./ui";
 import { useUI } from "./ui-context";
 
 const activeFirst = (ps: Project[]) =>
@@ -28,101 +28,146 @@ export function ProjectPicker({ value, onChange, allowNone }: { value?: ID; onCh
 
 /* ---------------- Project form ---------------- */
 
+const NEW_CUSTOMER = "__new__";
+const ADD_SALESMAN = "__add__";
+
+/** Display name rule: nickname if given, otherwise the job address. */
+export const jobName = (nickname: string, address: string) => nickname.trim() || address.trim();
+
+/**
+ * Minimal job form: nickname (optional), address, customer (existing or name + phone), salesman, notes.
+ * Editing an existing job also offers the rest of the details behind "More details".
+ */
 export function ProjectFormSheet({ id, open, onClose, onSaved }: { id?: ID; open: boolean; onClose: () => void; onSaved?: (id: ID) => void }) {
   const settings = useSettings();
   const customers = useTable("customers") ?? [];
-  const ui = useUI();
   const [p, setP] = useState<Project>(blankProject());
-  const [template, setTemplate] = useState(settings.templates[0]?.name ?? "");
+  const [nickname, setNickname] = useState("");
+  const [customerSel, setCustomerSel] = useState<string>("");
+  const [custName, setCustName] = useState("");
+  const [custPhone, setCustPhone] = useState("");
+  const [addingSalesman, setAddingSalesman] = useState(false);
+  const [newSalesman, setNewSalesman] = useState("");
+  const [more, setMore] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!open) return;
-    setErr("");
-    if (id) store.get("projects", id).then((x) => x && setP(x));
-    else setP(blankProject());
+    setErr(""); setCustName(""); setCustPhone(""); setAddingSalesman(false); setNewSalesman(""); setMore(false);
+    if (id) {
+      store.get("projects", id).then((x) => {
+        if (!x) return;
+        setP(x);
+        // Older jobs have a free-form name: keep it as the nickname unless it's just the address.
+        setNickname(x.nickname ?? (x.name.trim() !== x.address.trim() ? x.name : ""));
+        setCustomerSel(x.customerId ?? (x.contactName ? NEW_CUSTOMER : ""));
+        if (!x.customerId) { setCustName(x.contactName); setCustPhone(x.contactPhone); }
+      });
+    } else {
+      setP(blankProject()); setNickname(""); setCustomerSel("");
+    }
   }, [open, id]);
 
   const set = <K extends keyof Project>(k: K, v: Project[K]) => setP((x) => ({ ...x, [k]: v }));
-  const pickCustomer = (cid?: ID) => {
-    const c = customers.find((x) => x.id === cid);
-    setP((x) => ({
-      ...x, customerId: cid,
-      contactName: c?.name ?? x.contactName, contactPhone: c?.phone ?? x.contactPhone, contactEmail: c?.email ?? x.contactEmail,
-      address: x.address || c?.address || "",
-    }));
+  const salesmen = [...new Set([...settings.salesmen, ...(p.salesman ? [p.salesman] : [])])];
+
+  const pickSalesman = (v: string) => {
+    if (v === ADD_SALESMAN) { setAddingSalesman(true); return; }
+    set("salesman", v || undefined);
+  };
+  const saveSalesman = async () => {
+    const name = newSalesman.trim();
+    if (!name) { setAddingSalesman(false); return; }
+    if (!settings.salesmen.includes(name)) await store.saveSettings({ ...settings, salesmen: [...settings.salesmen, name] });
+    set("salesman", name); setAddingSalesman(false); setNewSalesman("");
   };
 
   const submit = async () => {
     setBusy(true); setErr("");
     try {
-      if (id) {
-        await updateProject(id, p);
-        onSaved?.(id);
-      } else {
-        const phases = settings.templates.find((t) => t.name === template)?.phases ?? [];
-        const created = await createProject(p, phases);
-        onSaved?.(created.id);
-      }
+      const name = jobName(nickname, p.address);
+      if (!p.address.trim()) throw new Error("Enter the job address");
+      let next: Project = { ...p, name, nickname: nickname.trim() || undefined, address: p.address.trim() };
+      if (customerSel === NEW_CUSTOMER) {
+        if (custName.trim()) {
+          const c = { ...blankCustomer(), name: custName.trim(), phone: custPhone.trim(), address: next.address };
+          await saveCustomer(c);
+          next = { ...next, customerId: c.id, contactName: c.name, contactPhone: c.phone, contactEmail: "" };
+        } else if (custPhone.trim()) throw new Error("Add the customer's name");
+        else next = { ...next, customerId: undefined, contactName: "", contactPhone: "" };
+      } else if (customerSel) {
+        const c = customers.find((x) => x.id === customerSel);
+        next = { ...next, customerId: c?.id, contactName: c?.name ?? "", contactPhone: c?.phone ?? "", contactEmail: c?.email ?? "" };
+      } else next = { ...next, customerId: undefined, contactName: "", contactPhone: "", contactEmail: "" };
+
+      if (id) { await updateProject(id, next); onSaved?.(id); }
+      else { const created = await createProject(next); onSaved?.(created.id); }
       onClose();
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title={id ? "Edit project" : "New project"} wide
-      footer={<><Button className="flex-1" onClick={onClose}>Cancel</Button><Button variant="primary" className="flex-1" onClick={submit} disabled={busy}>{id ? "Save" : "Create project"}</Button></>}>
-      <form className="grid grid-cols-1 gap-4 md:grid-cols-2" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-        <Field label="Project name *" className="md:col-span-2"><Input value={p.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Smith bathroom remodel" autoFocus /></Field>
-        <Field label="Property address" className="md:col-span-2"><Input value={p.address} onChange={(e) => set("address", e.target.value)} placeholder="Street, City, State ZIP" autoComplete="street-address" /></Field>
-        <div className="flex items-end gap-2">
-          <Field label="Customer" className="min-w-0 flex-1">
-            <Select value={p.customerId ?? ""} onChange={(e) => pickCustomer(e.target.value || undefined)}>
-              <option value="">No customer linked</option>
-              {[...customers].sort((a, b) => a.name.localeCompare(b.name)).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </Select>
-          </Field>
-          <Button aria-label="New customer" title="New customer" onClick={() => ui.openCustomerForm(undefined, (cid) => store.get("customers", cid).then((c) => c && setP((x) => ({ ...x, customerId: c.id, contactName: c.name, contactPhone: c.phone, contactEmail: c.email, address: x.address || c.address }))))}><Plus size={18} /></Button>
-        </div>
-        <Field label="Contact name"><Input value={p.contactName} onChange={(e) => set("contactName", e.target.value)} /></Field>
-        <Field label="Contact phone"><Input type="tel" value={p.contactPhone} onChange={(e) => set("contactPhone", e.target.value)} /></Field>
-        <Field label="Contact email"><Input type="email" value={p.contactEmail} onChange={(e) => set("contactEmail", e.target.value)} /></Field>
-        <Field label="Status">
-          <Select value={p.status} onChange={(e) => set("status", e.target.value)}>
-            {settings.statuses.map((s) => <option key={s.name}>{s.name}</option>)}
-          </Select>
-        </Field>
-        <Field label="Priority">
-          <Select value={p.priority} onChange={(e) => set("priority", e.target.value as Project["priority"])}>
-            {PRIORITIES.map((x) => <option key={x} value={x}>{x[0].toUpperCase() + x.slice(1)}</option>)}
-          </Select>
-        </Field>
-        {!id && (
-          <Field label="Template (phases)" hint="Phases can be added, removed or reordered later.">
-            <Select value={template} onChange={(e) => setTemplate(e.target.value)}>
-              {settings.templates.map((t) => <option key={t.name}>{t.name}</option>)}
-            </Select>
-          </Field>
+    <Sheet open={open} onClose={onClose} title={id ? "Edit job" : "New job"}
+      footer={<><Button className="h-12 flex-1 rounded-2xl" onClick={onClose}>Cancel</Button><Button variant="primary" className="h-12 flex-1 rounded-2xl" onClick={submit} disabled={busy}>{id ? "Save" : "Add job"}</Button></>}>
+      <form className="grid grid-cols-1 gap-3" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        <FloatInput label="Job address" value={p.address} onChange={(e) => set("address", e.target.value)} autoComplete="street-address" autoFocus={!id} />
+        <FloatInput label="Nickname (optional)" value={nickname} onChange={(e) => setNickname(e.target.value)} />
+
+        <FloatSelect label="Customer" value={customerSel} onChange={(e) => setCustomerSel(e.target.value)}>
+          <option value="">None</option>
+          {[...customers].sort((a, b) => a.name.localeCompare(b.name)).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          <option value={NEW_CUSTOMER}>+ New customer…</option>
+        </FloatSelect>
+        {customerSel === NEW_CUSTOMER && (
+          <div className="grid grid-cols-1 gap-3 rounded-2xl border border-line p-3">
+            <FloatInput label="Customer name" value={custName} onChange={(e) => setCustName(e.target.value)} autoComplete="name" />
+            <FloatInput label="Phone (optional)" type="tel" inputMode="tel" value={custPhone} onChange={(e) => setCustPhone(e.target.value)} autoComplete="tel" />
+          </div>
         )}
-        <Field label="Progress tracking">
-          <Select value={p.progressMode} onChange={(e) => set("progressMode", e.target.value as Project["progressMode"])}>
-            <option value="manual">Manual %</option>
-            <option value="phases">From phases (weighted)</option>
-            <option value="tasks">From tasks completed</option>
-          </Select>
-        </Field>
-        {p.progressMode === "manual" && (
-          <Field label={`Progress: ${p.progress}%`}><input type="range" min={0} max={100} step={5} value={p.progress} onChange={(e) => set("progress", Number(e.target.value))} className="h-11 w-full accent-[#26241f]" /></Field>
+
+        {addingSalesman ? (
+          <div className="flex gap-2">
+            <FloatInput label="New salesman" value={newSalesman} onChange={(e) => setNewSalesman(e.target.value)} className="flex-1" autoFocus
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); saveSalesman(); } }} />
+            <Button className="h-14 rounded-2xl" onClick={saveSalesman}>Add</Button>
+          </div>
+        ) : (
+          <FloatSelect label="Salesman" value={p.salesman ?? ""} onChange={(e) => pickSalesman(e.target.value)}>
+            <option value="">None</option>
+            {salesmen.map((s) => <option key={s} value={s}>{s}</option>)}
+            <option value={ADD_SALESMAN}>+ Add salesman…</option>
+          </FloatSelect>
         )}
-        <Field label="Start date"><Input type="date" value={p.startDate ?? ""} onChange={(e) => set("startDate", e.target.value || undefined)} /></Field>
-        <Field label="Estimated completion"><Input type="date" value={p.estCompletion ?? ""} onChange={(e) => set("estCompletion", e.target.value || undefined)} /></Field>
-        <Field label="Actual completion"><Input type="date" value={p.actualCompletion ?? ""} onChange={(e) => set("actualCompletion", e.target.value || undefined)} /></Field>
-        <Field label="Next scheduled action"><Input value={p.nextAction} onChange={(e) => set("nextAction", e.target.value)} placeholder="e.g. Framing inspection" /></Field>
-        <Field label="Next action date"><Input type="date" value={p.nextActionDate ?? ""} onChange={(e) => set("nextActionDate", e.target.value || undefined)} /></Field>
-        <Field label="Description" className="md:col-span-2"><Textarea value={p.description} onChange={(e) => set("description", e.target.value)} /></Field>
-        <Field label="Scope of work" className="md:col-span-2"><Textarea value={p.scope} onChange={(e) => set("scope", e.target.value)} /></Field>
-        <Field label="Internal notes" className="md:col-span-2"><Textarea value={p.notes} onChange={(e) => set("notes", e.target.value)} /></Field>
-        <div className="md:col-span-2"><ErrorText>{err}</ErrorText></div>
+
+        <FloatTextarea label="Notes (optional)" value={p.notes} onChange={(e) => set("notes", e.target.value)} />
+
+        {id && (
+          <div className="mt-1">
+            <button type="button" onClick={() => setMore(!more)} className="text-sm font-semibold text-muted hover:text-ink">{more ? "Hide details" : "More details"}</button>
+            {more && (
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <FloatSelect label="Status" value={p.status} onChange={(e) => set("status", e.target.value)}>
+                  {settings.statuses.map((s) => <option key={s.name}>{s.name}</option>)}
+                </FloatSelect>
+                <FloatSelect label="Priority" value={p.priority} onChange={(e) => set("priority", e.target.value as Project["priority"])}>
+                  {PRIORITIES.map((x) => <option key={x} value={x}>{x[0].toUpperCase() + x.slice(1)}</option>)}
+                </FloatSelect>
+                <FloatSelect label="Progress tracking" value={p.progressMode} onChange={(e) => set("progressMode", e.target.value as Project["progressMode"])}>
+                  <option value="manual">Manual %</option><option value="phases">From phases</option><option value="tasks">From tasks</option>
+                </FloatSelect>
+                <FloatInput label="Next action" value={p.nextAction} onChange={(e) => set("nextAction", e.target.value)} />
+                <FloatInput label="Next action date" type="date" value={p.nextActionDate ?? ""} onChange={(e) => set("nextActionDate", e.target.value || undefined)} />
+                <FloatInput label="Start date" type="date" value={p.startDate ?? ""} onChange={(e) => set("startDate", e.target.value || undefined)} />
+                <FloatInput label="Estimated completion" type="date" value={p.estCompletion ?? ""} onChange={(e) => set("estCompletion", e.target.value || undefined)} />
+                <FloatInput label="Actual completion" type="date" value={p.actualCompletion ?? ""} onChange={(e) => set("actualCompletion", e.target.value || undefined)} />
+                <FloatTextarea label="Description" value={p.description} onChange={(e) => set("description", e.target.value)} className="sm:col-span-2" />
+                <FloatTextarea label="Scope of work" value={p.scope} onChange={(e) => set("scope", e.target.value)} className="sm:col-span-2" />
+              </div>
+            )}
+          </div>
+        )}
+        <ErrorText>{err}</ErrorText>
         <button type="submit" hidden />
       </form>
     </Sheet>

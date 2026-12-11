@@ -65,7 +65,7 @@ export function matches(q: string, ...fields: (string | undefined)[]) {
 
 export function projectMatches(q: string, p: Project, customers: Customer[]) {
   const c = customers.find((x) => x.id === p.customerId);
-  return matches(q, p.name, p.address, p.contactName, p.description, p.scope, p.notes, p.status, c?.name, c?.phone, c?.email);
+  return matches(q, p.name, p.nickname, p.address, p.salesman, p.contactName, p.description, p.scope, p.notes, p.status, c?.name, c?.phone, c?.email);
 }
 
 export function logText(l: DailyLog) {

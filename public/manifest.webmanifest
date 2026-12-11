@@ -1,14 +1,16 @@
 {
-  "name": "Reconstruction",
-  "short_name": "Recon",
+  "name": "recon",
+  "short_name": "recon",
   "description": "Project management for reconstruction and remodeling jobs",
   "start_url": "/",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#f4f2ee",
   "theme_color": "#f4f2ee",
   "icons": [
-    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
     { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }
   ]
 }

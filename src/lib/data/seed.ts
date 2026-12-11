@@ -128,7 +128,7 @@ export async function seedSamples() {
     const c: Customer = { ...blankCustomer(), ...j.customer, sample: true };
     await store.put("customers", c);
     const p: Project = {
-      ...blankProject(), ...j.project, customerId: c.id, contactName: c.name, contactPhone: c.phone,
+      ...blankProject(), ...j.project, nickname: j.project.name, customerId: c.id, contactName: c.name, contactPhone: c.phone,
       contactEmail: c.email, sample: true,
     } as Project;
     const phases: Phase[] = tpl(j.template).map((name, i) => ({

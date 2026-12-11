@@ -42,7 +42,7 @@ Then on your phone: open the URL → Share → *Add to Home Screen* (iOS) or *In
 | Area | Included |
 |---|---|
 | Dashboard | Greeting, quick access (My Stuff, Schedule, Map, Daily Logs), missing updates, today's jobs and events, overdue tasks, upcoming inspections/deliveries, needs-attention, filters (Active, Recent, Starred, Latest Activity, Completed), activity feed |
-| Projects | Create / edit / archive / duplicate / star / delete, search, status + sort filters, all spec fields, templates, customizable statuses |
+| Projects | Minimal "New job" form (address, optional nickname, customer or name + phone, salesman, notes); the job is named by its address unless it has a nickname; full details under "More details" when editing; archive / duplicate / star / delete, search, filters, customizable statuses |
 | Workspace | Header with address, status, progress and Update / Photo / Task / Event / Full log / Google & Apple Maps / Call; tabs Overview, Daily Logs, Tasks, Photos, Schedule, Documents; linked subs & suppliers; change history |
 | Phases | From templates, add/remove/reorder, status, progress, weight, dates, contractor, notes, dependencies; progress manual or from phases/tasks |
 | Daily logs | All spec fields (mostly optional), autosaving drafts, edit, chronological history, photos, dictation where supported |

@@ -123,14 +123,14 @@ export function Sheet({ open, onClose, title, children, footer, wide }: {
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center overscroll-none md:items-center" role="dialog" aria-modal="true" aria-label={title}>
       <div className="absolute inset-0 bg-ink/40" onClick={onClose} />
       <div className={cn("relative flex max-h-[92dvh] w-full flex-col rounded-t-3xl bg-bg shadow-xl md:rounded-3xl", wide ? "md:max-w-3xl" : "md:max-w-lg")}>
         <div className="flex items-center justify-between gap-2 border-b border-line px-5 py-3">
           <h2 className="text-lg font-bold">{title}</h2>
           <IconButton label="Close" onClick={onClose}><X size={20} /></IconButton>
         </div>
-        <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        <div className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-5 py-4">{children}</div>
         {footer && <div className="pb-safe flex gap-2 border-t border-line px-5 py-3">{footer}</div>}
       </div>
     </div>
@@ -170,4 +170,38 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 export function ErrorText({ children }: { children?: ReactNode }) {
   if (!children) return null;
   return <p role="alert" className="rounded-xl bg-danger-soft px-3 py-2 text-sm font-semibold text-danger">{children}</p>;
+}
+
+/* ---------- Inputs with the label inside the field (new design) ---------- */
+const floatBox = "peer block w-full rounded-2xl border border-transparent bg-[#ebe8e1] px-4 text-[16px] text-ink outline-none transition focus:border-ink-2/40 focus:bg-card focus:ring-2 focus:ring-ink/10";
+const floatLabel = "pointer-events-none absolute left-4 text-muted transition-all";
+
+/** Text input; label sits inside like a placeholder and shrinks to the top when filled. */
+export function FloatInput({ label, className, ...p }: ComponentProps<"input"> & { label: string }) {
+  return (
+    <label className={cn("relative block", className)}>
+      <input placeholder=" " className={cn(floatBox, "h-14 pb-1.5 pt-5")} {...p} />
+      <span className={cn(floatLabel, "top-2 text-xs peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:text-[16px] peer-focus:top-2 peer-focus:translate-y-0 peer-focus:text-xs")}>{label}</span>
+    </label>
+  );
+}
+
+export function FloatTextarea({ label, className, ...p }: ComponentProps<"textarea"> & { label: string }) {
+  return (
+    <label className={cn("relative block", className)}>
+      <textarea placeholder=" " className={cn(floatBox, "min-h-28 resize-none pb-3 pt-6")} {...p} />
+      <span className={cn(floatLabel, "top-2 text-xs peer-placeholder-shown:top-4 peer-placeholder-shown:text-[16px] peer-focus:top-2 peer-focus:text-xs")}>{label}</span>
+    </label>
+  );
+}
+
+/** Select with a small label above the chosen value, inside the field. */
+export function FloatSelect({ label, className, children, ...p }: ComponentProps<"select"> & { label: string }) {
+  return (
+    <label className={cn("relative block", className)}>
+      <select className={cn(floatBox, "h-14 appearance-none pb-1.5 pr-10 pt-5")} {...p}>{children}</select>
+      <span className={cn(floatLabel, "top-2 text-xs")}>{label}</span>
+      <svg aria-hidden viewBox="0 0 10 6" className="pointer-events-none absolute right-4 top-1/2 h-2 w-3 -translate-y-1/2 fill-muted"><path d="M0 0h10L5 6z" /></svg>
+    </label>
+  );
 }

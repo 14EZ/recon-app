@@ -163,6 +163,8 @@ function ProjectWorkspace() {
                 <SectionTitle action={<Button size="sm" variant="ghost" onClick={() => ui.openProjectForm(project.id)}><Pencil size={15} /> Edit</Button>}>Details</SectionTitle>
                 <dl className="space-y-3 text-[15px]">
                   <Detail label="Customer">{customer ? <Link href={`/customer?id=${customer.id}`} className="font-semibold hover:underline">{customer.name}</Link> : project.contactName || "—"}</Detail>
+                  {project.salesman && <Detail label="Salesman">{project.salesman}</Detail>}
+                  {project.nickname && <Detail label="Address">{project.address}</Detail>}
                   {(phone || email) && <Detail label="Contact"><div className="flex flex-wrap gap-3">{phone && <a href={`tel:${phone}`} className="inline-flex items-center gap-1 font-semibold hover:underline"><Phone size={14} />{phone}</a>}{email && <a href={`mailto:${email}`} className="inline-flex items-center gap-1 font-semibold hover:underline"><Mail size={14} />{email}</a>}</div></Detail>}
                   <Detail label="Start">{fmtDay(project.startDate) || "—"}</Detail>
                   <Detail label="Est. completion">{fmtDay(project.estCompletion) || "—"}</Detail>

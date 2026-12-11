@@ -39,6 +39,7 @@ export const DEFAULT_SETTINGS: Settings = {
   eventLeadMinutes: 60,
   missingUpdateTime: "16:00",
   remindTasksDue: true,
+  salesmen: [],
   docCategories: ["Contract", "Permit", "Inspection record", "Drawing", "Product specification", "Warranty", "Customer correspondence", "Other"],
   contactTrades: ["General", "Plumbing", "Electrical", "HVAC", "Drywall", "Tile", "Flooring", "Painting", "Cabinetry", "Roofing", "Supplier", "Inspector"],
   seeded: false,

@@ -62,12 +62,17 @@ test("contacts and documents on a project", async ({ page }) => {
   await expect(page.getByText("permit-1234.pdf")).toBeVisible();
 });
 
-test("map lists jobs with directions", async ({ page }) => {
+test("map: job pins and route builder", async ({ page }) => {
   await page.goto("/map/");
   await expect(page.getByRole("application", { name: "Project map" })).toBeVisible();
   await page.getByRole("button", { name: "All open" }).click();
-  await expect(page.getByText("[Sample] Okafor full interior renovation")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Apple Maps" }).first()).toHaveAttribute("href", /maps\.apple\.com/);
+  await page.getByRole("button", { name: "Add to route" }).nth(0).click();
+  await page.getByRole("button", { name: "Add to route" }).nth(0).click();
+  const link = page.getByRole("link", { name: "Open route in Google Maps" });
+  await expect(link).toHaveAttribute("href", /google\.com\/maps\/dir\/\?api=1.*destination=.*waypoints=/);
+  await page.reload();
+  await expect(page.getByRole("link", { name: "Open route in Google Maps" })).toBeVisible(); // route remembered
+  await expect(page.getByRole("button", { name: "Nearby jobs" })).toHaveCount(0);
 });
 
 test("photos: annotate, portfolio, before & after", async ({ page }) => {

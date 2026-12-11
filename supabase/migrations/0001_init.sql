@@ -11,6 +11,8 @@ begin
   return new;
 end $$;
 
+grant usage on schema public to authenticated;
+
 do $$
 declare t text;
 begin
@@ -33,6 +35,8 @@ begin
     execute format('drop policy if exists owner_all on public.%I', t);
     execute format('create policy owner_all on public.%I for all to authenticated using (true) with check (true)', t);
     execute format('revoke all on public.%I from anon', t);
+    -- Newer Supabase projects don't auto-grant table access to the API roles.
+    execute format('grant select, insert, update, delete on public.%I to authenticated', t);
 
     -- Live updates between devices.
     begin

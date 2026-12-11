@@ -338,7 +338,6 @@ export function PhotoUploadSheet({ open, onClose, initial }: { open: boolean; on
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [previews, setPreviews] = useState<string[]>([]);
-  const [tagLocation, setTagLocation] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -354,12 +353,7 @@ export function PhotoUploadSheet({ open, onClose, initial }: { open: boolean; on
     setBusy(true); setErr("");
     try {
       if (!files.length) throw new Error("Choose at least one photo");
-      let ll: { lat?: number; lng?: number } = {};
-      if (tagLocation) {
-        const { getPosition } = await import("@/lib/geo");
-        ll = await getPosition().catch(() => { ui.toast("Location unavailable — saved without it"); return {}; });
-      }
-      const added = await addPhotos(pid!, files, { category, description, logId: initial?.logId, taskId: initial?.taskId, ...ll });
+      const added = await addPhotos(pid!, files, { category, description, logId: initial?.logId, taskId: initial?.taskId });
       if (initial?.taskId) {
         const t = await store.get("tasks", initial.taskId);
         if (t) await store.put("tasks", { ...t, photoIds: [...t.photoIds, ...added.map((p) => p.id)] });
@@ -393,10 +387,6 @@ export function PhotoUploadSheet({ open, onClose, initial }: { open: boolean; on
           </Select>
         </Field>
         <Field label="Description (optional)"><Input value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
-        <label className="flex items-center gap-2 text-[15px]">
-          <input type="checkbox" checked={tagLocation} onChange={(e) => setTagLocation(e.target.checked)} className="h-5 w-5 accent-[#3f7d5c]" />
-          Tag with my current location <span className="text-sm text-muted">(asks permission)</span>
-        </label>
         <ErrorText>{err}</ErrorText>
       </div>
     </Sheet>

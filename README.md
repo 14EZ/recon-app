@@ -41,13 +41,13 @@ Then on your phone: open the URL → Share → *Add to Home Screen* (iOS) or *In
 
 | Area | Included |
 |---|---|
-| Dashboard | Greeting, quick access (My Stuff, Schedule, Map, Daily Logs), missing updates, today's jobs and events, overdue tasks, upcoming inspections/deliveries, needs-attention, filters (Active, Nearby, Recent, Starred, Latest Activity, Completed), activity feed |
+| Dashboard | Greeting, quick access (My Stuff, Schedule, Map, Daily Logs), missing updates, today's jobs and events, overdue tasks, upcoming inspections/deliveries, needs-attention, filters (Active, Recent, Starred, Latest Activity, Completed), activity feed |
 | Projects | Create / edit / archive / duplicate / star / delete, search, status + sort filters, all spec fields, templates, customizable statuses |
 | Workspace | Header with address, status, progress and Update / Photo / Task / Event / Full log / Google & Apple Maps / Call; tabs Overview, Daily Logs, Tasks, Photos, Schedule, Documents; linked subs & suppliers; change history |
 | Phases | From templates, add/remove/reorder, status, progress, weight, dates, contractor, notes, dependencies; progress manual or from phases/tasks |
 | Daily logs | All spec fields (mostly optional), autosaving drafts, edit, chronological history, photos, dictation where supported |
 | Quick Update | Job → note/dictation → photos → optional status/progress → save |
-| Photos | Camera + multi-upload, originals + thumbnails, capture time from EXIF, optional location tag (opt-in), categories, favorites, full-screen viewer, annotations, batch categorize/delete, download, share, cover photo |
+| Photos | Camera + multi-upload, originals + thumbnails, capture time from EXIF, categories, favorites, full-screen viewer, annotations, batch categorize/delete, download, share, cover photo |
 | Tasks / My Stuff | List, Kanban (drag-and-drop), calendar; checklist, recurrence, dependencies, overdue indicators; My Stuff with tasks, events, inspections, deliveries and reminders |
 | Customers | Directory with call / text / email, linked jobs and documents |
 
@@ -64,7 +64,7 @@ Then on your phone: open the URL → Share → *Add to Home Screen* (iOS) or *In
 
 | Area | Included |
 |---|---|
-| Map | Project markers colored by status, filters, nearby jobs with distance (asks for location only when tapped), Google/Apple Maps directions, "Find on map" lookup or drop a pin |
+| Map | Google Maps view of job pins (colored by status, numbered on the route), pins placed automatically from addresses and draggable; route builder: pick up to 10 jobs, reorder or "Shortest order", open the whole route in Google Maps. The app never reads your location. |
 | Portfolio | Mark photos for your portfolio from the viewer; grouped by job with suggestions |
 | Before & After | Pick a job and two photos, drag-to-compare slider |
 
@@ -72,7 +72,9 @@ Then on your phone: open the URL → Share → *Add to Home Screen* (iOS) or *In
 
 - **AI assistant.** It needs an AI provider API key kept on a server, and this build is a static site with no server. It can be added together with Supabase (an Edge Function holds the key).
 
-Privacy notes: map tiles come from OpenStreetMap. "Find on map" sends that one address to OpenStreetMap's public lookup, and only after you confirm. Your location is never stored, except on photos where you tick "Tag with my location".
+Location & privacy: the app never asks for or stores your location. The map only shows job pins; job addresses are sent to Google to place them, and routes open in Google Maps (which uses your position itself).
+
+**Google Maps setup:** in Google Cloud Console create a project with billing, enable *Maps JavaScript API* and *Geocoding API*, create an API key restricted to your site addresses (HTTP referrers) and to those two APIs, and set `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` in `.env.local` and on your host. Without a key the map falls back to OpenStreetMap.
 
 Sample jobs, customers, contacts and events are labeled **[Sample]** / **(sample)** and are removed with *Data & Backup → Remove sample data*.
 

@@ -35,5 +35,11 @@ export const DEFAULT_SETTINGS: Settings = {
   ],
   timezone: "America/Los_Angeles",
   remindMissingUpdates: true,
+  notificationsEnabled: false,
+  eventLeadMinutes: 60,
+  missingUpdateTime: "16:00",
+  remindTasksDue: true,
+  docCategories: ["Contract", "Permit", "Inspection record", "Drawing", "Product specification", "Warranty", "Customer correspondence", "Other"],
+  contactTrades: ["General", "Plumbing", "Electrical", "HVAC", "Drywall", "Tile", "Flooring", "Painting", "Cabinetry", "Roofing", "Supplier", "Inspector"],
   seeded: false,
 };

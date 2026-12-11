@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { ProjectCard } from "@/components/bits";
+import { DocList } from "@/components/Documents";
 import { Button, Card, Empty, LinkButton, Loading, SectionTitle } from "@/components/ui";
 import { useUI } from "@/components/ui-context";
 import { blankProject, createProject, deleteCustomer } from "@/lib/actions";
@@ -16,6 +17,7 @@ function CustomerDetail() {
   const c = useRow("customers", id);
   const projects = useTable("projects") ?? [];
   const photos = useTable("photos") ?? [];
+  const docs = useTable("documents") ?? [];
   if (c === undefined) return <Loading />;
   if (!c) return <Empty title="Customer not found" action={<LinkButton href="/customers">Back</LinkButton>} />;
   const jobs = projects.filter((p) => p.customerId === c.id);
@@ -54,6 +56,10 @@ function CustomerDetail() {
       <SectionTitle action={<Button size="sm" onClick={newJob}><Plus size={16} /> New job</Button>}>Jobs</SectionTitle>
       {jobs.length ? <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{jobs.map((p) => <ProjectCard key={p.id} project={p} cover={photos.find((x) => x.id === p.coverPhotoId)} />)}</div>
         : <p className="text-sm text-muted">No jobs linked yet.</p>}
+      <div className="mt-6">
+        <SectionTitle action={<Button size="sm" onClick={() => ui.openDocUpload({ customerId: c.id, projectId: jobs[0]?.id, category: "Customer correspondence" })}><Plus size={16} /> Add</Button>}>Documents</SectionTitle>
+        {(() => { const mine = docs.filter((d) => d.customerId === c.id || jobs.some((j) => j.id === d.projectId)); return mine.length ? <Card className="px-4 py-1"><DocList docs={mine} /></Card> : <p className="text-sm text-muted">No documents.</p>; })()}
+      </div>
     </div>
   );
 }

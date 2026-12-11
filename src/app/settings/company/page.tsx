@@ -16,13 +16,15 @@ export default function CompanySettings() {
   const [orig, setOrig] = useState<StatusDef[]>(saved.statuses);
   const [phaseText, setPhaseText] = useState("");
   const [catText, setCatText] = useState("");
+  const [docText, setDocText] = useState("");
+  const [tradeText, setTradeText] = useState("");
   const [tplText, setTplText] = useState<string[]>([]);
   const [err, setErr] = useState("");
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     store.getSettings().then((x) => {
-      setS(x); setOrig(x.statuses); setPhaseText(x.phaseLibrary.join("\n")); setCatText(x.photoCategories.join("\n"));
+      setS(x); setOrig(x.statuses); setPhaseText(x.phaseLibrary.join("\n")); setCatText(x.photoCategories.join("\n")); setDocText(x.docCategories.join("\n")); setTradeText(x.contactTrades.join("\n"));
       setTplText(x.templates.map((t) => t.phases.join("\n"))); setLoaded(true);
     });
   }, []);
@@ -44,6 +46,7 @@ export default function CompanySettings() {
     const next: Settings = {
       ...s, companyName: s.companyName.trim(), statuses: s.statuses.map((x) => ({ ...x, name: x.name.trim() })),
       phaseLibrary: lines(phaseText), photoCategories: lines(catText),
+      docCategories: lines(docText).length ? lines(docText) : ["Other"], contactTrades: lines(tradeText),
       templates: s.templates.map((t, i) => ({ name: t.name.trim() || `Template ${i + 1}`, phases: lines(tplText[i] ?? "") })),
     };
     // Carry renamed statuses over to existing projects.
@@ -109,6 +112,15 @@ export default function CompanySettings() {
         <Card className="p-4">
           <SectionTitle>Photo categories</SectionTitle>
           <Field label="One category per line"><Textarea rows={6} value={catText} onChange={(e) => setCatText(e.target.value)} /></Field>
+        </Card>
+        <Card className="p-4">
+          <SectionTitle>Document categories</SectionTitle>
+          <Field label="One category per line"><Textarea rows={6} value={docText} onChange={(e) => setDocText(e.target.value)} /></Field>
+        </Card>
+
+        <Card className="p-4">
+          <SectionTitle>Contact trades</SectionTitle>
+          <Field label="Suggestions when adding contacts, one per line"><Textarea rows={6} value={tradeText} onChange={(e) => setTradeText(e.target.value)} /></Field>
         </Card>
         <ErrorText>{err}</ErrorText>
         <Button variant="primary" onClick={save} className="w-full md:w-auto">Save changes</Button>

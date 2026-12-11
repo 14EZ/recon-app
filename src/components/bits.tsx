@@ -1,6 +1,6 @@
 "use client";
 import {
-  Camera, CircleCheck, ClipboardList, Folder, Hammer, ListChecks, MapPin, Star, User,
+  Calendar, Camera, CircleCheck, ClipboardList, Contact as ContactIcon, FileText, Folder, Hammer, ListChecks, MapPin, Star, User,
 } from "lucide-react";
 import Link from "next/link";
 import { saveTask } from "@/lib/actions";
@@ -58,7 +58,7 @@ export function ProjectCard({ project, cover, missing }: { project: Project; cov
   );
 }
 
-const KIND_ICON = { project: Folder, log: ClipboardList, photo: Camera, task: ListChecks, customer: User, phase: Hammer };
+const KIND_ICON: Record<Activity["kind"], typeof Folder> = { project: Folder, log: ClipboardList, photo: Camera, task: ListChecks, customer: User, phase: Hammer, event: Calendar, contact: ContactIcon, document: FileText };
 export function ActivityFeed({ items, projects, showProject = true, limit }: { items: Activity[]; projects: Project[]; showProject?: boolean; limit?: number }) {
   const list = [...items].sort((a, b) => b.at.localeCompare(a.at)).slice(0, limit);
   if (!list.length) return <p className="text-sm text-muted">No activity yet.</p>;

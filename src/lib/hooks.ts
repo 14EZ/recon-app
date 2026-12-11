@@ -24,6 +24,12 @@ export function useTable<K extends TableName>(table: K): Tables[K][] | undefined
   return useQuery(() => store.list(table), [table]);
 }
 
+const EMPTY: never[] = [];
+/** Like useTable but returns a stable empty array while loading. */
+export function useRows<K extends TableName>(table: K): Tables[K][] {
+  return useTable(table) ?? (EMPTY as Tables[K][]);
+}
+
 export function useRow<K extends TableName>(table: K, id: ID | null | undefined) {
   return useQuery(async () => (id ? (await store.get(table, id)) ?? null : null), [table, id]);
 }

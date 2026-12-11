@@ -23,6 +23,15 @@ export interface Settings {
   photoCategories: string[];
   timezone: string;
   remindMissingUpdates: boolean;
+  /** Browser notifications while the app is open (or installed). */
+  notificationsEnabled: boolean;
+  /** Minutes before a scheduled event to remind. */
+  eventLeadMinutes: number;
+  /** HH:MM (Pacific) after which missing daily updates trigger a reminder. */
+  missingUpdateTime: string;
+  remindTasksDue: boolean;
+  docCategories: string[];
+  contactTrades: string[];
   seeded: boolean;
 }
 
@@ -48,6 +57,9 @@ export interface Project {
   nextAction: string;
   nextActionDate?: string;
   lastUpdateAt?: string; // ISO
+  lat?: number;
+  lng?: number;
+  contactIds?: ID[]; // linked contractor/vendor contacts
   starred: boolean;
   archived: boolean;
   createdAt: string;
@@ -145,6 +157,12 @@ export interface Photo {
   takenAt?: string;
   uploadedAt: string;
   favorite: boolean;
+  portfolio?: boolean;
+  /** Optional, only recorded when the owner opts in at upload. */
+  lat?: number;
+  lng?: number;
+  /** Freehand annotation strokes in 0..1 image coordinates. */
+  annotations?: { color: string; points: [number, number][] }[];
   logId?: ID;
   taskId?: ID;
   phaseId?: ID;
@@ -164,11 +182,74 @@ export interface Customer {
   sample?: boolean;
 }
 
+export type EventType =
+  | "work" | "subcontractor" | "delivery" | "inspection" | "meeting" | "site_visit" | "walkthrough" | "milestone" | "reminder";
+export const EVENT_TYPES: { key: EventType; label: string; color: string }[] = [
+  { key: "work", label: "Construction work", color: "#3f7d5c" },
+  { key: "subcontractor", label: "Subcontractor visit", color: "#2f7a86" },
+  { key: "delivery", label: "Material delivery", color: "#b5803a" },
+  { key: "inspection", label: "Inspection", color: "#8a5ea8" },
+  { key: "meeting", label: "Customer meeting", color: "#5b7fa6" },
+  { key: "site_visit", label: "Site visit", color: "#6f6aa8" },
+  { key: "walkthrough", label: "Walkthrough", color: "#a0603a" },
+  { key: "milestone", label: "Milestone", color: "#26241f" },
+  { key: "reminder", label: "Personal reminder", color: "#8a8478" },
+];
+
+export interface ScheduleEvent {
+  id: ID;
+  title: string;
+  type: EventType;
+  projectId?: ID;
+  phaseId?: ID;
+  date: string; // YYYY-MM-DD
+  time?: string; // HH:MM (Pacific); empty = all day
+  durationMin: number;
+  location: string;
+  contractor: string;
+  contactId?: ID;
+  notes: string;
+  done: boolean;
+  remind: boolean;
+  createdAt: string;
+  updatedAt: string;
+  sample?: boolean;
+}
+
+export interface Contact {
+  id: ID;
+  name: string;
+  company: string;
+  trade: string;
+  phone: string;
+  email: string;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+  sample?: boolean;
+}
+
+export interface DocFile {
+  id: ID;
+  projectId?: ID;
+  customerId?: ID;
+  taskId?: ID;
+  phaseId?: ID;
+  fileId: ID;
+  name: string;
+  mime: string;
+  size: number;
+  category: string;
+  notes: string;
+  uploadedAt: string;
+  sample?: boolean;
+}
+
 export interface Activity {
   id: ID;
   at: string;
   projectId?: ID;
-  kind: "project" | "log" | "photo" | "task" | "customer" | "phase";
+  kind: "project" | "log" | "photo" | "task" | "customer" | "phase" | "event" | "contact" | "document";
   action: string; // created / updated / deleted / status / progress ...
   text: string;
   refId?: ID;
@@ -183,8 +264,11 @@ export interface Tables {
   photos: Photo;
   customers: Customer;
   activity: Activity;
+  events: ScheduleEvent;
+  contacts: Contact;
+  documents: DocFile;
 }
 export type TableName = keyof Tables;
 export const TABLE_NAMES: TableName[] = [
-  "projects", "phases", "logs", "tasks", "photos", "customers", "activity",
+  "projects", "phases", "logs", "tasks", "photos", "customers", "activity", "events", "contacts", "documents",
 ];

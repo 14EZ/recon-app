@@ -36,25 +36,48 @@ First run of e2e: `npx playwright install chromium`.
 
 Then on your phone: open the URL → Share → *Add to Home Screen* (iOS) or *Install app* (Android).
 
-## What's built (Phase 1)
+## What's built
+
+**Phase 1 — core**
 
 | Area | Included |
 |---|---|
-| Dashboard | Greeting, quick access, missing updates today, today's jobs, overdue tasks, upcoming inspections/deliveries, needs-attention, project filters (Active, Recent, Starred, Latest Activity, Completed), activity feed |
+| Dashboard | Greeting, quick access (My Stuff, Schedule, Map, Daily Logs), missing updates, today's jobs and events, overdue tasks, upcoming inspections/deliveries, needs-attention, filters (Active, Nearby, Recent, Starred, Latest Activity, Completed), activity feed |
 | Projects | Create / edit / archive / duplicate / star / delete, search, status + sort filters, all spec fields, templates, customizable statuses |
-| Workspace | Header with address, status, progress, Update / Photo / Task / Full log / Directions / Call; tabs Overview, Daily Logs, Tasks, Photos; change history |
+| Workspace | Header with address, status, progress and Update / Photo / Task / Event / Full log / Google & Apple Maps / Call; tabs Overview, Daily Logs, Tasks, Photos, Schedule, Documents; linked subs & suppliers; change history |
 | Phases | From templates, add/remove/reorder, status, progress, weight, dates, contractor, notes, dependencies; progress manual or from phases/tasks |
-| Daily logs | All spec fields (mostly optional), autosaving drafts, edit, chronological history, photos, dictation where the browser supports it |
+| Daily logs | All spec fields (mostly optional), autosaving drafts, edit, chronological history, photos, dictation where supported |
 | Quick Update | Job → note/dictation → photos → optional status/progress → save |
-| Photos | Camera + multi-upload, originals + thumbnails, categories (editable), favorites, full-screen viewer, batch categorize/delete, download, share, cover photo, chronological history |
-| Tasks / My Stuff | List, Kanban (drag-and-drop), calendar; checklist, recurrence, dependencies, overdue indicators; My Stuff grouped by project |
-| Customers | Directory with call / text / email, linked jobs |
-| Settings | Company name, statuses, phase library, templates, photo categories, reminder toggle, backup/restore, sample data |
+| Photos | Camera + multi-upload, originals + thumbnails, capture time from EXIF, optional location tag (opt-in), categories, favorites, full-screen viewer, annotations, batch categorize/delete, download, share, cover photo |
+| Tasks / My Stuff | List, Kanban (drag-and-drop), calendar; checklist, recurrence, dependencies, overdue indicators; My Stuff with tasks, events, inspections, deliveries and reminders |
+| Customers | Directory with call / text / email, linked jobs and documents |
 
-Hidden until built: Schedule, Map, Contacts, Documents, Portfolio, Before & After, Notifications, AI assistant.
-No login, per owner's decision.
+**Phase 2 — scheduling, contacts, documents, reminders**
 
-Sample jobs are labeled **[Sample]** and are removed with *Data & Backup → Remove sample data*.
+| Area | Included |
+|---|---|
+| Schedule | Day, week, month and project timeline (Gantt) views; work, subcontractor visits, deliveries, inspections, meetings, site visits, walkthroughs, milestones, personal reminders; drag-and-drop rescheduling; overlap warnings; project/type color coding |
+| Contacts | Personal directory of subs, suppliers, inspectors (name, company, trade, phone, email, notes); link to jobs and events |
+| Documents | Upload any file type, categories, search, preview (images, PDF, text), open/download, link to project, phase, task or customer |
+| Notifications | Device notifications (opt-in) or in-app reminders for events (configurable lead time), tasks due/overdue (7 AM), and missing daily updates (configurable time) |
+
+**Phase 3 — marketing & map**
+
+| Area | Included |
+|---|---|
+| Map | Project markers colored by status, filters, nearby jobs with distance (asks for location only when tapped), Google/Apple Maps directions, "Find on map" lookup or drop a pin |
+| Portfolio | Mark photos for your portfolio from the viewer; grouped by job with suggestions |
+| Before & After | Pick a job and two photos, drag-to-compare slider |
+
+**Not built**
+
+- **AI assistant.** It needs an AI provider API key kept on a server, and this build is a static site with no server. It can be added together with Supabase (an Edge Function holds the key).
+- **Cross-device sync.** Arrives with Supabase.
+- **Login.** Left out per the owner's decision.
+
+Privacy notes: map tiles come from OpenStreetMap. "Find on map" sends that one address to OpenStreetMap's public lookup, and only after you confirm. Your location is never stored, except on photos where you tick "Tag with my location".
+
+Sample jobs, customers, contacts and events are labeled **[Sample]** / **(sample)** and are removed with *Data & Backup → Remove sample data*.
 
 ## Architecture
 
@@ -64,7 +87,9 @@ src/lib/data/store.ts     DataStore interface  ← the only thing the app talks 
 src/lib/data/local.ts     IndexedDB implementation (current)
 src/lib/data/index.ts     picks the implementation (one line to swap)
 src/lib/actions.ts        domain operations (create job, save log, quick update…), backend-agnostic
-src/lib/derive.ts         overdue, missing updates, progress, search
+src/lib/derive.ts         overdue, missing updates, progress, search, schedule overlaps, distance
+src/lib/reminders.ts      which reminders are due (pure, unit-tested)
+src/lib/geo.ts            location, address lookup, directions links
 src/app/*                 pages;  src/components/*  shell, forms, overlays
 ```
 
@@ -86,6 +111,7 @@ for this reason. Option A in the migration (a single owner login, sign-up disabl
 ## Known limits of this build
 
 - No sync between devices (by design until Supabase).
-- Photo capture time comes from the file's timestamp (EXIF isn't parsed); no location metadata or annotations yet.
+- Reminders only fire while the app is open or backgrounded (no server push without Supabase).
+- iPhone notifications require adding the app to the Home Screen (iOS 16.4+).
 - Dictation uses the browser's speech recognition (Chrome, Safari on iOS 14.5+); the button hides where it's unavailable.
 - Browsers can evict site data under storage pressure; installing the app to the home screen and exporting backups reduce the risk.

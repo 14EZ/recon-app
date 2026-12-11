@@ -1,9 +1,9 @@
 import { store, uid } from ".";
 import { addDays, today } from "../dates";
 import {
-  blankCustomer, blankLog, blankPhase, blankProject, blankTask,
+  blankContact, blankCustomer, blankEvent, blankLog, blankPhase, blankProject, blankTask,
 } from "../actions";
-import type { Customer, DailyLog, Phase, Project, Task } from "../types";
+import type { Contact, Customer, DailyLog, Phase, Project, ScheduleEvent, Task } from "../types";
 
 /** Seeds clearly-labeled, removable sample jobs on first run. */
 export async function seedIfNeeded() {
@@ -20,9 +20,18 @@ export async function seedSamples() {
   const tpl = (name: string) => settings.templates.find((x) => x.name === name)?.phases ?? [];
   const at = (day: string, h: number) => new Date(`${day}T${String(h).padStart(2, "0")}:00:00-08:00`).toISOString();
 
+  const contacts: Contact[] = [
+    { ...blankContact(), name: "Mike Reyes", company: "Rose City Plumbing (sample)", trade: "Plumbing", phone: "(503) 555-0170", email: "mike.sample@example.com", sample: true },
+    { ...blankContact(), name: "Dana Kim", company: "Bridgetown Electric (sample)", trade: "Electrical", phone: "(503) 555-0133", sample: true },
+    { ...blankContact(), name: "Order desk", company: "Stoneworks NW (sample)", trade: "Supplier", phone: "(503) 555-0191", notes: "Quartz fabrication, 10-day lead time", sample: true },
+    { ...blankContact(), name: "Permit desk", company: "City Inspections (sample)", trade: "Inspector", phone: "(503) 555-0100", sample: true },
+  ];
+  for (const c of contacts) await store.put("contacts", c);
+  const [plumber, electric, stone, inspector] = contacts;
+
   const jobs: {
     customer: Partial<Customer>; project: Partial<Project>; template: string;
-    donePhases: number; tasks: Partial<Task>[]; logs: Partial<DailyLog>[];
+    donePhases: number; tasks: Partial<Task>[]; logs: Partial<DailyLog>[]; events: Partial<ScheduleEvent>[];
   }[] = [
     {
       customer: { name: "Sample – Maria Lopez", phone: "(503) 555-0142", email: "maria.sample@example.com", address: "1824 SE Alder St, Portland, OR 97214" },
@@ -31,7 +40,13 @@ export async function seedSamples() {
         description: "Full gut of 8' x 10' master bath.", scope: "Remove tub, install curbless shower, new vanity, heated tile floor, exhaust fan.",
         status: "In Progress", priority: "high", startDate: addDays(t, -12), estCompletion: addDays(t, 18),
         progressMode: "phases", nextAction: "Plumbing rough-in inspection", nextActionDate: addDays(t, 1), starred: true,
+        lat: 45.5178, lng: -122.6462, contactIds: [plumber.id, electric.id],
       },
+      events: [
+        { title: "Plumbing rough-in inspection", type: "inspection", date: addDays(t, 1), time: "09:00", durationMin: 60, contactId: inspector.id, contractor: "City Inspections" },
+        { title: "Electrical rough-in", type: "subcontractor", date: addDays(t, 2), time: "08:00", durationMin: 240, contactId: electric.id, contractor: "Bridgetown Electric" },
+        { title: "Vanity delivery", type: "delivery", date: addDays(t, 5), time: "10:00", durationMin: 60 },
+      ],
       template: "Bathroom remodel", donePhases: 4,
       tasks: [
         { title: "Schedule plumbing rough-in inspection", priority: "high", dueDate: addDays(t, -1), status: "todo" },
@@ -50,7 +65,13 @@ export async function seedSamples() {
         description: "Open galley kitchen to dining room.", scope: "Remove non-bearing wall, new cabinets, quartz counters, LVP flooring, under-cabinet lighting.",
         status: "Awaiting Materials", priority: "normal", startDate: addDays(t, -25), estCompletion: addDays(t, 20),
         progressMode: "manual", progress: 45, nextAction: "Cabinet delivery", nextActionDate: addDays(t, 2),
+        lat: 45.5563, lng: -122.6183, contactIds: [stone.id],
       },
+      events: [
+        { title: "Cabinet delivery", type: "delivery", date: addDays(t, 2), time: "08:30", durationMin: 90 },
+        { title: "Counter templating", type: "subcontractor", date: addDays(t, 6), time: "13:00", durationMin: 120, contactId: stone.id, contractor: "Stoneworks NW" },
+        { title: "Finish selections with Chens", type: "meeting", date: addDays(t, 1), time: "17:30", durationMin: 60 },
+      ],
       template: "Kitchen remodel", donePhases: 6,
       tasks: [
         { title: "Confirm cabinet delivery window", priority: "high", dueDate: addDays(t, -2), status: "blocked", notes: "Supplier backordered 2 uppers." },
@@ -67,7 +88,12 @@ export async function seedSamples() {
         description: "Washer supply line failure, 2nd-floor laundry into living room ceiling.", scope: "Replace living room ceiling drywall, insulation, laundry subfloor and flooring; repaint.",
         status: "Awaiting Inspection", priority: "urgent", startDate: addDays(t, -9), estCompletion: addDays(t, 14),
         progressMode: "tasks", nextAction: "Moisture readings sign-off", nextActionDate: t,
+        lat: 45.4682, lng: -122.7101,
       },
+      events: [
+        { title: "Moisture readings sign-off", type: "site_visit", date: t, time: "11:00", durationMin: 60 },
+        { title: "Adjuster walkthrough", type: "walkthrough", date: addDays(t, 1), time: "09:30", durationMin: 60, notes: "Overlaps the Lopez inspection — reschedule one." },
+      ],
       template: "Water damage reconstruction", donePhases: 3,
       tasks: [
         { title: "Final moisture readings – all framing < 15%", priority: "urgent", dueDate: t, status: "todo" },
@@ -86,7 +112,12 @@ export async function seedSamples() {
         description: "1960s ranch, full interior refresh.", scope: "New flooring throughout, paint, trim, doors, two baths, kitchen refresh, lighting.",
         status: "Estimating", priority: "normal", startDate: addDays(t, 21), estCompletion: addDays(t, 110),
         progressMode: "phases", nextAction: "Walkthrough to finalize scope", nextActionDate: addDays(t, 4),
+        lat: 45.6331, lng: -122.6717,
       },
+      events: [
+        { title: "Scope walkthrough", type: "walkthrough", date: addDays(t, 4), time: "15:00", durationMin: 90 },
+        { title: "Project start", type: "milestone", date: addDays(t, 21), durationMin: 0, time: undefined, remind: false },
+      ],
       template: "Full interior renovation", donePhases: 0,
       tasks: [{ title: "Prepare scope walkthrough checklist", priority: "normal", dueDate: addDays(t, 3), status: "todo" }],
       logs: [],
@@ -111,6 +142,9 @@ export async function seedSamples() {
     for (const tk of tasks) await store.put("tasks", tk);
     const logs: DailyLog[] = j.logs.map((x) => ({ ...blankLog(p.id), ...x, draft: false, sample: true }) as DailyLog);
     for (const l of logs) await store.put("logs", l);
+    for (const e of j.events) {
+      await store.put("events", { ...blankEvent({ projectId: p.id, location: p.address }), ...e, sample: true } as ScheduleEvent);
+    }
 
     if (p.progressMode === "phases") {
       const total = phases.length || 1;

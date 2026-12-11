@@ -12,6 +12,9 @@ class ReconDB extends Dexie {
   photos!: Table<Tables["photos"], ID>;
   customers!: Table<Tables["customers"], ID>;
   activity!: Table<Tables["activity"], ID>;
+  events!: Table<Tables["events"], ID>;
+  contacts!: Table<Tables["contacts"], ID>;
+  documents!: Table<Tables["documents"], ID>;
   files!: Table<{ id: ID; blob: Blob }, ID>;
   settings!: Table<Settings, string>;
 
@@ -27,6 +30,11 @@ class ReconDB extends Dexie {
       activity: "id, at, projectId",
       files: "id",
       settings: "id",
+    });
+    this.version(2).stores({
+      events: "id, projectId, date",
+      contacts: "id, name",
+      documents: "id, projectId",
     });
   }
 }

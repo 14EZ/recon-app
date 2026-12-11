@@ -1,12 +1,15 @@
 "use client";
 import {
   Bell, Calendar, Camera, CircleCheck, ClipboardList, Columns2, Folder, HardDriveDownload, Image as ImageIcon, LayoutGrid, ListChecks,
-  Map as MapIcon, MapPin, Menu, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, SquareUser, Target, User, X,
+  LogOut, Map as MapIcon, MapPin, Menu, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, SquareUser, Target, User, X,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { seedIfNeeded } from "@/lib/data/seed";
+import { cloud } from "@/lib/data";
+import { SetNewPassword, SignIn, Splash, SyncError, signOut } from "./Auth";
+import { SyncBadge } from "./SyncBadge";
 import { useSettings } from "@/lib/hooks";
 import type { DocFile, ID, ScheduleEvent, Task } from "@/lib/types";
 import { ContactFormSheet, DocUploadSheet, EventFormSheet } from "./forms2";
@@ -17,7 +20,7 @@ import { cn } from "./ui";
 import { UICtx, type UIActions } from "./ui-context";
 
 type NavItem = { href: string; label: string; icon: typeof LayoutGrid };
-// Mirrors the navigation mockup. Sign Out is omitted: this build has no login (owner's decision).
+// Mirrors the navigation mockup. Sign Out appears below the list when cloud sync (and login) is configured.
 const NAV: { section: string; items: NavItem[] }[] = [
   { section: "Home", items: [{ href: "/", label: "Dashboard", icon: LayoutGrid }, { href: "/my-stuff", label: "My Stuff", icon: CircleCheck }] },
   { section: "Work", items: [
@@ -91,6 +94,14 @@ function Sidebar({ collapsed, onNavigate, onToggle, mobile }: { collapsed: boole
           </div>
         ))}
       </div>
+      {cloud && (
+        <div className="px-3 pb-2">
+          <button type="button" onClick={() => signOut()} title={collapsed ? "Sign Out" : undefined}
+            className={cn("flex h-11 w-full items-center gap-3 rounded-xl px-3 text-[16px] font-semibold text-ink-2 hover:bg-hover/60", collapsed && "justify-center px-0")}>
+            <LogOut size={21} strokeWidth={1.8} className="shrink-0" />{!collapsed && "Sign Out"}
+          </button>
+        </div>
+      )}
       {onToggle && (
         <div className="border-t border-line p-3">
           <button type="button" onClick={onToggle} className={cn("flex h-10 w-full items-center gap-3 rounded-xl px-3 text-sm font-semibold text-muted hover:bg-hover", collapsed && "justify-center px-0")} aria-label={collapsed ? "Expand menu" : "Collapse menu"}>
@@ -117,6 +128,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [doc, setDoc] = useState<{ open: boolean; init?: Partial<DocFile> & { files?: File[] } }>({ open: false });
   const [toastMsg, setToastMsg] = useState("");
   const [ready, setReady] = useState(false);
+  const [auth, setAuth] = useState<"checking" | "out" | "recovery" | "in">(cloud ? "checking" : "in");
+  const [bootErr, setBootErr] = useState("");
+  const [bootKey, setBootKey] = useState(0);
   const fileRef = useRef<HTMLInputElement>(null);
   const pickCtx = useRef<{ projectId?: ID; logId?: ID; taskId?: ID }>({});
   const path = usePathname();
@@ -125,9 +139,33 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     try { setCollapsed(localStorage.getItem("sidebar-collapsed") === "1"); } catch {}
     navigator.storage?.persist?.().catch(() => {}); // ask the browser not to evict local data
-    seedIfNeeded().catch(console.error).finally(() => setReady(true));
     if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") navigator.serviceWorker.register("/sw.js").catch(() => {});
+    if (!cloud) return;
+    cloud.sb.auth.getSession().then(({ data }) => setAuth((a) => (a === "recovery" ? a : data.session ? "in" : "out")));
+    const { data: sub } = cloud.sb.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY") setAuth("recovery");
+      else if (event === "SIGNED_OUT") { cloud!.sync.stop(); setReady(false); setAuth("out"); }
+      else if (session) setAuth((a) => (a === "recovery" ? a : "in"));
+    });
+    return () => sub.subscription.unsubscribe();
   }, []);
+
+  // Once signed in (or immediately for the local-only build): first sync, then seed samples if empty.
+  useEffect(() => {
+    if (auth !== "in") return;
+    let alive = true;
+    setBootErr("");
+    (async () => {
+      try {
+        if (cloud) await cloud.sync.start();
+        await seedIfNeeded();
+        if (alive) setReady(true);
+      } catch (e) {
+        if (alive) setBootErr((e as Error).message);
+      }
+    })();
+    return () => { alive = false; };
+  }, [auth, bootKey]);
   useEffect(() => setDrawer(false), [path]);
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -162,6 +200,12 @@ export function AppShell({ children }: { children: ReactNode }) {
     toast,
   }), [toast]);
 
+  if (auth === "checking") return <Splash />;
+  if (auth === "out") return <SignIn />;
+  if (auth === "recovery") return <SetNewPassword onDone={() => setAuth("in")} />;
+  if (bootErr) return <SyncError message={bootErr} onRetry={() => { cloud?.sync.stop(); setBootKey((k) => k + 1); }} onSignOut={() => signOut()} />;
+  if (!ready) return <Splash text={cloud ? "Syncing your data…" : "Loading…"} />;
+
   return (
     <UICtx.Provider value={ui}>
       <div className="min-h-dvh md:flex">
@@ -182,8 +226,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-bg/90 px-2 backdrop-blur md:hidden">
             <button type="button" aria-label="Open menu" onClick={() => setDrawer(true)} className="rounded-xl p-2.5 hover:bg-hover"><Menu size={22} /></button>
             <Link href="/" className="flex-1 truncate text-[17px] font-bold">Reconstruction</Link>
+            <SyncBadge />
           </header>
           <header className="sticky top-0 z-30 hidden h-16 items-center justify-end gap-2 border-b border-line bg-bg/90 px-6 backdrop-blur md:flex">
+            <SyncBadge />
             <button type="button" onClick={() => setSearch(true)} className="flex h-10 w-72 items-center gap-2 rounded-xl border border-line bg-card px-3 text-sm text-muted hover:border-line-strong">
               <Search size={16} /> Search jobs, customers, notes… <kbd className="ml-auto rounded border border-line px-1.5 text-xs">/</kbd>
             </button>
@@ -192,7 +238,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button type="button" onClick={() => setQuickAdd(true)} className="flex h-10 items-center gap-2 rounded-xl bg-ink px-4 text-sm font-semibold text-white hover:bg-ink-2"><Plus size={16} /> Quick add</button>
           </header>
           <main className="mx-auto w-full max-w-6xl px-4 pb-32 pt-5 md:px-8 md:pb-12 md:pt-7">
-            {ready ? children : null}
+            {children}
           </main>
         </div>
       </div>
@@ -209,7 +255,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <input ref={fileRef} type="file" accept="image/*" multiple hidden
         onChange={(e) => { const files = Array.from(e.target.files ?? []); if (files.length) setPhoto({ open: true, init: { ...pickCtx.current, files } }); }} />
 
-      {ready && <ReminderEngine />}
+      <ReminderEngine />
       <SearchSheet open={search} onClose={() => setSearch(false)} />
       <QuickAddSheet open={quickAdd} onClose={() => setQuickAdd(false)} />
       <QuickUpdateSheet open={qu.open} projectId={qu.projectId} onClose={() => setQu({ open: false })} />

@@ -3,9 +3,8 @@
 Mobile-first PWA for tracking reconstruction and remodeling jobs: dashboard, projects, construction phases,
 daily logs and Quick Update, photos, tasks, My Stuff and a customer directory.
 
-> **Test build storage:** all data (including original photos) is saved **in the browser on each device**
-> (IndexedDB). It works offline and survives closing the app, but phone and computer do **not** sync yet.
-> Use *Data & Backup → Export* to move data between devices. Supabase replaces this layer later.
+> **Storage:** every device keeps a full copy (works offline). With Supabase configured, a private login protects
+> the data and it syncs between your phone and computer — see *Cloud sync with Supabase* below.
 
 ## Run locally
 
@@ -72,8 +71,6 @@ Then on your phone: open the URL → Share → *Add to Home Screen* (iOS) or *In
 **Not built**
 
 - **AI assistant.** It needs an AI provider API key kept on a server, and this build is a static site with no server. It can be added together with Supabase (an Edge Function holds the key).
-- **Cross-device sync.** Arrives with Supabase.
-- **Login.** Left out per the owner's decision.
 
 Privacy notes: map tiles come from OpenStreetMap. "Find on map" sends that one address to OpenStreetMap's public lookup, and only after you confirm. Your location is never stored, except on photos where you tick "Tag with my location".
 
@@ -93,25 +90,29 @@ src/lib/geo.ts            location, address lookup, directions links
 src/app/*                 pages;  src/components/*  shell, forms, overlays
 ```
 
-## Switching to Supabase later
+## Cloud sync with Supabase (login + phone ↔ computer)
 
-1. Create a Supabase project; copy `.env.example` → `.env.local` and fill in the URL and keys.
-2. Run `supabase/migrations/0001_init.sql` (SQL editor or `supabase db push`).
-3. Add `src/lib/data/supabase.ts` implementing `DataStore` (tables = collection names, files in the `files` bucket),
-   and change the one line in `src/lib/data/index.ts`.
-4. Import an exported backup to move existing test data into Supabase.
-5. Static hosting keeps working; the anon key is designed to be public.
+The app is **local-first**: every device keeps a full copy (instant, works offline) and a sync engine
+(`src/lib/data/synced.ts`) pushes changes to Supabase and pulls changes from other devices
+(every minute, on reconnect, and live via Realtime). Photos and documents go to a private Storage bucket
+and download on demand. Last write wins per record.
 
-### Security decision (needed before Supabase)
+One-time setup:
 
-Right now data never leaves each device. Once it's in Supabase with **no login**, anyone who finds the app URL
-could read and change customer names, addresses and photos. The original spec asked for one private owner login
-for this reason. Option A in the migration (a single owner login, sign-up disabled) is a small addition. Decide when connecting Supabase.
+1. **Create the tables**: Supabase dashboard → *SQL Editor* → paste `supabase/migrations/0001_init.sql` → *Run*.
+2. **Turn off public sign-ups**: *Authentication → Sign In / Providers* → turn off **Allow new users to sign up**.
+3. **Create your login**: *Authentication → Users → Add user → Create new user* (email + password, tick *Auto Confirm User*).
+4. **Password-reset links**: *Authentication → URL Configuration* → Site URL = your deployed URL; add `http://localhost:3000` to Redirect URLs.
+5. **Configure the app**: copy `.env.example` to `.env.local` and fill in the Project URL and anon public key
+   (*Project Settings → API*). On Vercel/Netlify add the same two variables in the project's environment settings and redeploy.
+
+On first sign-in, a device uploads anything it had locally (sample jobs are not duplicated) and downloads the cloud copy.
+Signing out removes the device's local copy. With the two variables empty, the app runs the local-only build (no login).
 
 ## Known limits of this build
 
-- No sync between devices (by design until Supabase).
-- Reminders only fire while the app is open or backgrounded (no server push without Supabase).
+- Sync conflicts are last-write-wins per record (fine for one owner).
+- Reminders only fire while the app is open or backgrounded (no server push).
 - iPhone notifications require adding the app to the Home Screen (iOS 16.4+).
 - Dictation uses the browser's speech recognition (Chrome, Safari on iOS 14.5+); the button hides where it's unavailable.
 - Browsers can evict site data under storage pressure; installing the app to the home screen and exporting backups reduce the risk.

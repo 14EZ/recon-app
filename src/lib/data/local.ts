@@ -86,6 +86,20 @@ export class LocalStore implements DataStore {
   async remove<K extends TableName>(table: K, id: ID) { await this.t(table).delete(id); this.emit(); }
 
   async putFile(blob: Blob) { const id = uid(); await this.db.files.put({ id, blob }); return id; }
+  /** Store a file under a known id (used when downloading from the cloud). */
+  async putFileAs(id: ID, blob: Blob) { await this.db.files.put({ id, blob }); }
+  async fileIds() { return (await this.db.files.toCollection().primaryKeys()) as ID[]; }
+  /** Apply many remote changes with a single change notification. */
+  async bulkApply<K extends TableName>(table: K, puts: Tables[K][], deletes: ID[]) {
+    if (!puts.length && !deletes.length) return;
+    await this.db.transaction("rw", this.t(table), async () => {
+      if (puts.length) await this.t(table).bulkPut(puts);
+      if (deletes.length) await this.t(table).bulkDelete(deletes);
+    });
+    this.emit();
+  }
+  /** Save settings without marking them as a local change (used for remote settings). */
+  async applySettings(s: Settings) { await this.db.settings.put(s); this.emit(); }
   async getFile(id: ID) { return (await this.db.files.get(id))?.blob; }
   async removeFile(id: ID) { await this.db.files.delete(id); }
 

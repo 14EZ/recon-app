@@ -9,6 +9,7 @@ import { seedSamples } from "@/lib/data/seed";
 import { fromLocalInput, today } from "@/lib/dates";
 import { distanceMiles, findOverlaps } from "@/lib/derive";
 import { exifCaptureTime } from "@/lib/exif";
+import { googleRoute, shortestOrder } from "@/lib/geo";
 import { dueReminders } from "@/lib/reminders";
 
 beforeEach(async () => { await store.clearAll(); });
@@ -125,5 +126,28 @@ describe("helpers", () => {
     const blob = new Blob([head, tiff], { type: "image/jpeg" });
     expect(await exifCaptureTime(blob)).toBe("2026-05-14T07:45");
     expect(await exifCaptureTime(new Blob(["x"], { type: "image/png" }))).toBeUndefined();
+  });
+});
+
+describe("route builder", () => {
+  it("builds a Google Maps multi-stop link starting from the phone's location", () => {
+    const url = googleRoute([{ address: "1 A St, Portland, OR" }, { address: "2 B St, Portland, OR" }, { address: "", lat: 45.5, lng: -122.6 }]);
+    const q = new URL(url).searchParams;
+    expect(q.get("origin")).toBeNull();
+    expect(q.get("destination")).toBe("45.5,-122.6");
+    expect(q.get("waypoints")).toBe("1 A St, Portland, OR|2 B St, Portland, OR");
+    expect(q.get("travelmode")).toBe("driving");
+  });
+
+  it("orders stops by distance keeping the first stop", () => {
+    const s = [{ id: "start", lat: 0, lng: 0 }, { id: "far", lat: 0, lng: 3 }, { id: "near", lat: 0, lng: 1 }, { id: "mid", lat: 0, lng: 2 }, { id: "nopin" }];
+    expect(shortestOrder(s, distanceMiles).map((x) => x.id)).toEqual(["start", "near", "mid", "far", "nopin"]);
+  });
+
+  it("clears a hand-placed pin when the address changes", async () => {
+    const p = await createProject({ ...blankProject(), name: "Pin", address: "1 Old Rd" });
+    await updateProject(p.id, { lat: 1, lng: 1, pinManual: true }, true);
+    await updateProject(p.id, { address: "2 New Rd" });
+    expect((await store.get("projects", p.id))!.pinManual).toBe(false);
   });
 });

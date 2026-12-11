@@ -54,6 +54,7 @@ export async function updateProject(id: ID, patch: Partial<Project>, quiet = fal
   const prev = await store.get("projects", id);
   if (!prev) throw new Error("Project not found");
   const next: Project = { ...prev, ...patch, updatedAt: now() };
+  if (patch.address !== undefined && patch.address.trim() !== prev.address.trim()) next.pinManual = false; // re-place pin from the new address
   if (patch.name !== undefined && !next.name.trim()) throw new Error("Project name is required");
   next.progress = Math.max(0, Math.min(100, Math.round(next.progress || 0)));
   await store.put("projects", next);
@@ -259,7 +260,7 @@ export async function deleteTask(id: ID) {
 
 export async function addPhotos(
   projectId: ID, files: File[],
-  meta: { category?: string; description?: string; logId?: ID; taskId?: ID; phaseId?: ID; sample?: boolean; lat?: number; lng?: number } = {},
+  meta: { category?: string; description?: string; logId?: ID; taskId?: ID; phaseId?: ID; sample?: boolean } = {},
 ) {
   if (!projectId) throw new Error("Choose a project");
   const out: Photo[] = [];
@@ -272,7 +273,6 @@ export async function addPhotos(
       id: uid(), projectId, fileId, thumbId, fileName: f.name || "photo.jpg", mime: f.type,
       description: meta.description ?? "", category: meta.category ?? "During",
       takenAt: exif ? fromLocalInput(exif) : f.lastModified ? new Date(f.lastModified).toISOString() : undefined,
-      lat: meta.lat, lng: meta.lng,
       uploadedAt: now(), favorite: false, logId: meta.logId, taskId: meta.taskId, phaseId: meta.phaseId,
       sample: meta.sample,
     };

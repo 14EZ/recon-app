@@ -3,9 +3,8 @@
 Mobile-first PWA for tracking reconstruction and remodeling jobs: dashboard, projects, construction phases,
 daily logs and Quick Update, photos, tasks, My Stuff and a customer directory.
 
-> **Test build storage:** all data (including original photos) is saved **in the browser on each device**
-> (IndexedDB). It works offline and survives closing the app, but phone and computer do **not** sync yet.
-> Use *Data & Backup → Export* to move data between devices. Supabase replaces this layer later.
+> **Storage:** every device keeps a full copy (works offline). With Supabase configured, a private login protects
+> the data and it syncs between your phone and computer — see *Cloud sync with Supabase* below.
 
 ## Run locally
 
@@ -42,13 +41,13 @@ Then on your phone: open the URL → Share → *Add to Home Screen* (iOS) or *In
 
 | Area | Included |
 |---|---|
-| Dashboard | Greeting, quick access (My Stuff, Schedule, Map, Daily Logs), missing updates, today's jobs and events, overdue tasks, upcoming inspections/deliveries, needs-attention, filters (Active, Nearby, Recent, Starred, Latest Activity, Completed), activity feed |
+| Dashboard | Greeting, quick access (My Stuff, Schedule, Map, Daily Logs), missing updates, today's jobs and events, overdue tasks, upcoming inspections/deliveries, needs-attention, filters (Active, Recent, Starred, Latest Activity, Completed), activity feed |
 | Projects | Create / edit / archive / duplicate / star / delete, search, status + sort filters, all spec fields, templates, customizable statuses |
 | Workspace | Header with address, status, progress and Update / Photo / Task / Event / Full log / Google & Apple Maps / Call; tabs Overview, Daily Logs, Tasks, Photos, Schedule, Documents; linked subs & suppliers; change history |
 | Phases | From templates, add/remove/reorder, status, progress, weight, dates, contractor, notes, dependencies; progress manual or from phases/tasks |
 | Daily logs | All spec fields (mostly optional), autosaving drafts, edit, chronological history, photos, dictation where supported |
 | Quick Update | Job → note/dictation → photos → optional status/progress → save |
-| Photos | Camera + multi-upload, originals + thumbnails, capture time from EXIF, optional location tag (opt-in), categories, favorites, full-screen viewer, annotations, batch categorize/delete, download, share, cover photo |
+| Photos | Camera + multi-upload, originals + thumbnails, capture time from EXIF, categories, favorites, full-screen viewer, annotations, batch categorize/delete, download, share, cover photo |
 | Tasks / My Stuff | List, Kanban (drag-and-drop), calendar; checklist, recurrence, dependencies, overdue indicators; My Stuff with tasks, events, inspections, deliveries and reminders |
 | Customers | Directory with call / text / email, linked jobs and documents |
 
@@ -65,17 +64,17 @@ Then on your phone: open the URL → Share → *Add to Home Screen* (iOS) or *In
 
 | Area | Included |
 |---|---|
-| Map | Project markers colored by status, filters, nearby jobs with distance (asks for location only when tapped), Google/Apple Maps directions, "Find on map" lookup or drop a pin |
+| Map | Google Maps view of job pins (colored by status, numbered on the route), pins placed automatically from addresses and draggable; route builder: pick up to 10 jobs, reorder or "Shortest order", open the whole route in Google Maps. The app never reads your location. |
 | Portfolio | Mark photos for your portfolio from the viewer; grouped by job with suggestions |
 | Before & After | Pick a job and two photos, drag-to-compare slider |
 
 **Not built**
 
 - **AI assistant.** It needs an AI provider API key kept on a server, and this build is a static site with no server. It can be added together with Supabase (an Edge Function holds the key).
-- **Cross-device sync.** Arrives with Supabase.
-- **Login.** Left out per the owner's decision.
 
-Privacy notes: map tiles come from OpenStreetMap. "Find on map" sends that one address to OpenStreetMap's public lookup, and only after you confirm. Your location is never stored, except on photos where you tick "Tag with my location".
+Location & privacy: the app never asks for or stores your location. The map only shows job pins; job addresses are sent to Google to place them, and routes open in Google Maps (which uses your position itself).
+
+**Google Maps setup:** in Google Cloud Console create a project with billing, enable *Maps JavaScript API* and *Geocoding API*, create an API key restricted to your site addresses (HTTP referrers) and to those two APIs, and set `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` in `.env.local` and on your host. Without a key the map falls back to OpenStreetMap.
 
 Sample jobs, customers, contacts and events are labeled **[Sample]** / **(sample)** and are removed with *Data & Backup → Remove sample data*.
 
@@ -93,25 +92,29 @@ src/lib/geo.ts            location, address lookup, directions links
 src/app/*                 pages;  src/components/*  shell, forms, overlays
 ```
 
-## Switching to Supabase later
+## Cloud sync with Supabase (login + phone ↔ computer)
 
-1. Create a Supabase project; copy `.env.example` → `.env.local` and fill in the URL and keys.
-2. Run `supabase/migrations/0001_init.sql` (SQL editor or `supabase db push`).
-3. Add `src/lib/data/supabase.ts` implementing `DataStore` (tables = collection names, files in the `files` bucket),
-   and change the one line in `src/lib/data/index.ts`.
-4. Import an exported backup to move existing test data into Supabase.
-5. Static hosting keeps working; the anon key is designed to be public.
+The app is **local-first**: every device keeps a full copy (instant, works offline) and a sync engine
+(`src/lib/data/synced.ts`) pushes changes to Supabase and pulls changes from other devices
+(every minute, on reconnect, and live via Realtime). Photos and documents go to a private Storage bucket
+and download on demand. Last write wins per record.
 
-### Security decision (needed before Supabase)
+One-time setup:
 
-Right now data never leaves each device. Once it's in Supabase with **no login**, anyone who finds the app URL
-could read and change customer names, addresses and photos. The original spec asked for one private owner login
-for this reason. Option A in the migration (a single owner login, sign-up disabled) is a small addition. Decide when connecting Supabase.
+1. **Create the tables**: Supabase dashboard → *SQL Editor* → paste `supabase/migrations/0001_init.sql` → *Run*.
+2. **Turn off public sign-ups**: *Authentication → Sign In / Providers* → turn off **Allow new users to sign up**.
+3. **Create your login**: *Authentication → Users → Add user → Create new user* (email + password, tick *Auto Confirm User*).
+4. **Password-reset links**: *Authentication → URL Configuration* → Site URL = your deployed URL; add `http://localhost:3000` to Redirect URLs.
+5. **Configure the app**: copy `.env.example` to `.env.local` and fill in the Project URL and anon public key
+   (*Project Settings → API*). On Vercel/Netlify add the same two variables in the project's environment settings and redeploy.
+
+On first sign-in, a device uploads anything it had locally (sample jobs are not duplicated) and downloads the cloud copy.
+Signing out removes the device's local copy. With the two variables empty, the app runs the local-only build (no login).
 
 ## Known limits of this build
 
-- No sync between devices (by design until Supabase).
-- Reminders only fire while the app is open or backgrounded (no server push without Supabase).
+- Sync conflicts are last-write-wins per record (fine for one owner).
+- Reminders only fire while the app is open or backgrounded (no server push).
 - iPhone notifications require adding the app to the Home Screen (iOS 16.4+).
 - Dictation uses the browser's speech recognition (Chrome, Safari on iOS 14.5+); the button hides where it's unavailable.
 - Browsers can evict site data under storage pressure; installing the app to the home screen and exporting backups reduce the risk.

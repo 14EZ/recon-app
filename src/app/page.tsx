@@ -6,16 +6,15 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ActivityFeed, ProjectCard, TaskRow } from "@/components/bits";
 import { EventChip } from "@/components/schedule";
-import { getPosition, type LatLng } from "@/lib/geo";
 import { Button, Card, Chip, Empty, Loading, SectionTitle } from "@/components/ui";
 import { useUI } from "@/components/ui-context";
 import { addDays, fmtDay, greeting, today } from "@/lib/dates";
-import { distanceMiles, findOverlaps, isActive, isCompleted, isDueToday, isOverdue, missingUpdates, needsAttention, sortEvents } from "@/lib/derive";
+import { findOverlaps, isActive, isCompleted, isDueToday, isOverdue, missingUpdates, needsAttention, sortEvents } from "@/lib/derive";
 import { useSettings, useTable } from "@/lib/hooks";
 
-type Filter = "active" | "nearby" | "recent" | "starred" | "latest" | "completed";
+type Filter = "active" | "recent" | "starred" | "latest" | "completed";
 const FILTERS: { key: Filter; label: string }[] = [
-  { key: "active", label: "Active" }, { key: "nearby", label: "Nearby" }, { key: "recent", label: "Recent" }, { key: "starred", label: "Starred" },
+  { key: "active", label: "Active" }, { key: "recent", label: "Recent" }, { key: "starred", label: "Starred" },
   { key: "latest", label: "Latest Activity" }, { key: "completed", label: "Completed" },
 ];
 
@@ -31,14 +30,7 @@ export default function Dashboard() {
   const [filter, setFilter] = useState<Filter>("active");
   const eventsRaw = useTable("events");
   const events = useMemo(() => eventsRaw ?? [], [eventsRaw]);
-  const [me, setMe] = useState<LatLng>();
-  const [locErr, setLocErr] = useState("");
-  const pickFilter = async (f: Filter) => {
-    setFilter(f); setLocErr("");
-    if (f === "nearby" && !me) {
-      try { setMe(await getPosition()); } catch (e) { setLocErr((e as Error).message); }
-    }
-  };
+
   const t = today();
 
   const data = useMemo(() => {
@@ -63,15 +55,13 @@ export default function Dashboard() {
     const lastAct = (id: string) => activity.filter((a) => a.projectId === id).reduce((m, a) => (a.at > m ? a.at : m), "");
     let list = live;
     if (filter === "active") list = live.filter((p) => isActive(p, settings));
-    if (filter === "nearby") list = me ? live.filter((p) => p.lat != null && !isCompleted(p))
-      .map((p) => ({ p, d: distanceMiles(me, { lat: p.lat!, lng: p.lng! }) })).filter((x) => x.d <= 50).sort((a, b) => a.d - b.d).map((x) => x.p) : [];
     if (filter === "starred") list = live.filter((p) => p.starred);
     if (filter === "completed") list = projects.filter((p) => isCompleted(p));
     if (filter === "recent") list = [...live].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 8);
     if (filter === "latest") list = [...live].sort((a, b) => lastAct(b.id).localeCompare(lastAct(a.id))).slice(0, 8);
     if (filter === "active" || filter === "starred") list = [...list].sort((a, b) => Number(b.starred) - Number(a.starred) || a.name.localeCompare(b.name));
     return { missing, overdue, dueToday, todayJobs, todayEvents, upcoming, attention, list };
-  }, [projects, tasks, logs, activity, events, settings, filter, t, me]);
+  }, [projects, tasks, logs, activity, events, settings, filter, t]);
 
   if (!data) return <Loading />;
   const cover = (id?: string) => photos.find((p) => p.id === id);
@@ -169,7 +159,7 @@ export default function Dashboard() {
         <section>
           <SectionTitle action={<Link href="/projects" className="text-sm font-semibold hover:underline">All projects</Link>}>Projects</SectionTitle>
           <div className="no-scrollbar -mx-4 mb-3 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
-            {FILTERS.map((f) => <Chip key={f.key} active={filter === f.key} onClick={() => pickFilter(f.key)}>{f.label}</Chip>)}
+            {FILTERS.map((f) => <Chip key={f.key} active={filter === f.key} onClick={() => setFilter(f.key)}>{f.label}</Chip>)}
           </div>
           {data.list.length ? (
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
@@ -178,7 +168,6 @@ export default function Dashboard() {
           ) : (
             <Empty title="No projects here" action={<Button variant="primary" onClick={() => ui.openProjectForm()}>New project</Button>}>
               {filter === "starred" ? "Star a project to pin it here."
-                : filter === "nearby" ? (locErr || (me ? "No mapped jobs within 50 miles. Place jobs on the Map first." : "Getting your location…"))
                 : "Create your first job to get started."}
             </Empty>
           )}

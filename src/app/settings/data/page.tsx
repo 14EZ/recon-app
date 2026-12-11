@@ -1,5 +1,9 @@
 "use client";
-import { Download, RotateCcw, Trash2, Upload } from "lucide-react";
+import { Download, LogOut, RefreshCw, RotateCcw, Trash2, Upload } from "lucide-react";
+import { signOut } from "@/components/Auth";
+import { useSyncStatus } from "@/components/SyncBadge";
+import { cloud } from "@/lib/data";
+import { relative } from "@/lib/dates";
 import { useState } from "react";
 import { Button, Card, ErrorText, PageHeader, SectionTitle } from "@/components/ui";
 import { useUI } from "@/components/ui-context";
@@ -13,6 +17,8 @@ export default function DataBackup() {
   const ui = useUI();
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
+  const sync = useSyncStatus();
+  const email = useQuery(async () => (cloud ? (await cloud.sb.auth.getUser()).data.user?.email ?? "" : ""));
   const counts = useQuery(async () => {
     const [p, l, t, ph, c] = await Promise.all(["projects", "logs", "tasks", "photos", "customers"].map((n) => store.list(n as "projects")));
     return { projects: p.length, logs: l.length, tasks: t.length, photos: ph.length, customers: c.length, samples: p.filter((x) => x.sample).length };
@@ -40,15 +46,35 @@ export default function DataBackup() {
     <div className="max-w-3xl">
       <PageHeader title="Data & Backup" />
       <div className="space-y-5">
-        <Card className="p-4">
-          <SectionTitle>Where your data lives</SectionTitle>
-          <p className="text-[15px] text-ink-2">
-            This test build stores everything — jobs, logs, tasks and original photos — <b>in this browser on this device</b>. It works offline and survives closing the app,
-            but it is <b>not synced</b> between your phone and computer yet. Cloud sync arrives when Supabase is connected. Until then, export a backup regularly
-            and use it to move data between devices.
-          </p>
-          {counts && <p className="mt-3 text-sm text-muted">{counts.projects} projects · {counts.logs} logs · {counts.tasks} tasks · {counts.photos} photos · {counts.customers} customers</p>}
-        </Card>
+        {cloud && sync ? (
+          <Card className="p-4">
+            <SectionTitle>Cloud sync</SectionTitle>
+            <p className="text-[15px] text-ink-2">
+              Your data is saved on this device and synced to your private Supabase database, so your phone and computer show the same jobs.
+              Changes made offline are kept and uploaded when you&apos;re back online.
+            </p>
+            <dl className="mt-3 grid grid-cols-2 gap-2 text-sm md:grid-cols-4">
+              <div><dt className="text-muted">Status</dt><dd className="font-semibold capitalize">{sync.state === "idle" ? "Up to date" : sync.state}</dd></div>
+              <div><dt className="text-muted">Waiting to upload</dt><dd className="font-semibold">{sync.pending}</dd></div>
+              <div><dt className="text-muted">Last sync</dt><dd className="font-semibold">{sync.lastSync ? relative(sync.lastSync) : "—"}</dd></div>
+              <div><dt className="text-muted">Signed in as</dt><dd className="truncate font-semibold">{email || "—"}</dd></div>
+            </dl>
+            {sync.error && <div className="mt-3"><ErrorText>{sync.error}</ErrorText></div>}
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button onClick={() => cloud!.sync.syncNow()} disabled={sync.state === "syncing"}><RefreshCw size={18} /> Sync now</Button>
+              <Button variant="ghost" onClick={() => signOut()}><LogOut size={18} /> Sign out</Button>
+            </div>
+          </Card>
+        ) : (
+          <Card className="p-4">
+            <SectionTitle>Where your data lives</SectionTitle>
+            <p className="text-[15px] text-ink-2">
+              This build stores everything — jobs, logs, tasks and original photos — <b>in this browser on this device</b>. It works offline and survives closing the app,
+              but it is <b>not synced</b> between devices. Export a backup regularly and use it to move data between devices.
+            </p>
+          </Card>
+        )}
+        {counts && <p className="-mt-2 px-1 text-sm text-muted">On this device: {counts.projects} projects · {counts.logs} logs · {counts.tasks} tasks · {counts.photos} photos · {counts.customers} customers</p>}
 
         <Card className="p-4">
           <SectionTitle>Backup & restore</SectionTitle>
@@ -72,9 +98,11 @@ export default function DataBackup() {
         </Card>
 
         <Card className="border-danger/30 p-4">
-          <SectionTitle>Erase everything</SectionTitle>
+          <SectionTitle>{cloud ? "Erase this device's copy" : "Erase everything"}</SectionTitle>
+          {cloud && <p className="mb-3 text-sm text-muted">Removes the local copy only. Your cloud data stays and downloads again on next sign-in. To delete jobs everywhere, delete them in the app.</p>}
           <Button variant="danger" onClick={() => run("clear", async () => {
-            if (prompt('Type ERASE to permanently delete all data on this device.') !== "ERASE") return;
+            if (prompt('Type ERASE to delete all data on this device.') !== "ERASE") return;
+            if (cloud) { await signOut(); return; }
             await store.clearAll();
             location.href = "/";
           })}><Trash2 size={18} /> Erase all data on this device</Button>

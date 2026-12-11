@@ -57,8 +57,13 @@ export interface Project {
   nextAction: string;
   nextActionDate?: string;
   lastUpdateAt?: string; // ISO
+  /** Map pin. Set from the address (geocoded) or dragged by hand. */
   lat?: number;
   lng?: number;
+  /** The address the pin was looked up from; a changed address re-places the pin. */
+  geoAddress?: string;
+  /** True when the pin was placed by hand; auto-lookup then leaves it alone. */
+  pinManual?: boolean;
   contactIds?: ID[]; // linked contractor/vendor contacts
   starred: boolean;
   archived: boolean;
@@ -158,9 +163,6 @@ export interface Photo {
   uploadedAt: string;
   favorite: boolean;
   portfolio?: boolean;
-  /** Optional, only recorded when the owner opts in at upload. */
-  lat?: number;
-  lng?: number;
   /** Freehand annotation strokes in 0..1 image coordinates. */
   annotations?: { color: string; points: [number, number][] }[];
   logId?: ID;

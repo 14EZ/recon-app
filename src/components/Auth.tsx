@@ -2,16 +2,16 @@
 import { Loader2, Lock } from "lucide-react";
 import { useState } from "react";
 import { cloud } from "@/lib/data";
-import { Button, ErrorText, Field, Input } from "./ui";
+import { Button, ErrorText, FloatInput } from "./ui";
 
 function Frame({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-dvh items-center justify-center bg-bg px-4 py-10">
-      <div className="w-full max-w-sm rounded-3xl border border-line bg-card p-6 shadow-sm">
+      <div className="w-full max-w-sm rounded-[28px] bg-card p-7">
         <div className="mb-6">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/wordmark.svg" alt="recon" width={138} height={32} className="h-8 w-auto" />
-          <p className="mt-2 flex items-center gap-1.5 text-sm text-muted"><Lock size={14} /> Private workspace</p>
+          <p className="mt-3 flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.12em] text-muted"><Lock size={13} /> Private workspace</p>
         </div>
         {children}
       </div>
@@ -51,11 +51,11 @@ export function SignIn() {
   return (
     <Frame>
       <form onSubmit={submit} className="grid gap-4">
-        <Field label="Email"><Input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus required /></Field>
-        <Field label="Password"><Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></Field>
+        <FloatInput label="Email" type="email" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} autoFocus required />
+        <FloatInput label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         <ErrorText>{err}</ErrorText>
-        {msg && <p className="rounded-xl bg-accent-soft px-3 py-2 text-sm font-semibold text-accent">{msg}</p>}
-        <Button type="submit" variant="primary" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</Button>
+        {msg && <p className="rounded-2xl bg-fill px-4 py-2.5 text-[14px] font-semibold text-ink">{msg}</p>}
+        <Button type="submit" variant="primary" className="h-12" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</Button>
         <button type="button" onClick={reset} className="text-sm font-semibold text-muted hover:text-ink">Forgot password?</button>
       </form>
     </Frame>
@@ -75,7 +75,7 @@ export function SetNewPassword({ onDone }: { onDone: () => void }) {
     <Frame>
       <form onSubmit={submit} className="grid gap-4">
         <p className="font-semibold">Choose a new password</p>
-        <Field label="New password"><Input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus /></Field>
+        <FloatInput label="New password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
         <ErrorText>{err}</ErrorText>
         <Button type="submit" variant="primary">Save password</Button>
       </form>

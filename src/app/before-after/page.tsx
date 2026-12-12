@@ -22,16 +22,16 @@ export default function BeforeAfterPage() {
   const projectId = pid || withPhotos[0]?.id || "";
   const mine = useMemo(() => (photos ?? []).filter((p) => p.projectId === projectId).sort((a, b) => when(a).localeCompare(when(b))), [photos, projectId]);
   if (!photos) return <Loading />;
-  if (!withPhotos.length) return <div><PageHeader title="Before & After" /><Empty title="No photos yet" icon={<Columns2 size={28} />}>Take “Before” photos at the start of a job and “After” photos at the end to compare them here.</Empty></div>;
+  if (!withPhotos.length) return <div><PageHeader eyebrow="Marketing" title="Before & After" /><Empty title="No photos yet" icon={<Columns2 size={28} />}>Take “Before” photos at the start of a job and “After” photos at the end to compare them here.</Empty></div>;
 
   const before = mine.find((p) => p.id === bid) ?? mine.find(isBefore) ?? mine[0];
   const after = mine.find((p) => p.id === aid) ?? [...mine].reverse().find(isAfter) ?? mine[mine.length - 1];
 
   return (
     <div>
-      <PageHeader title="Before & After" subtitle="Drag the handle to compare" />
+      <PageHeader eyebrow="Drag the handle to compare" title="Before & After" />
       <Field label="Project" className="mb-4 md:w-96">
-        <Select value={projectId} onChange={(e) => { setPid(e.target.value); setBid(""); setAid(""); }}>
+        <Select value={projectId} onChange={(e) => { setPid(e.target.value); setBid(""); setAid(""); }} className="bg-card!">
           {withPhotos.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </Select>
       </Field>

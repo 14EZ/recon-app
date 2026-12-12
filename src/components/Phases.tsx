@@ -40,10 +40,10 @@ export function PhaseList({ project, phases, tasks }: { project: Project; phases
           const ts = tasks.filter((t) => t.phaseId === ph.id);
           const blockedBy = ph.dependsOn.map((d) => phases.find((p) => p.id === d)).filter((d) => d && d.status !== "done");
           return (
-            <li key={ph.id} className="flex items-center gap-2 rounded-xl border border-line bg-card px-2 py-2">
+            <li key={ph.id} className="flex items-center gap-2 rounded-2xl bg-fill px-2 py-2">
               <button type="button" onClick={() => cycle(ph)} aria-label={`${ph.name}: ${st.label}. Tap to change`}
                 className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold",
-                  ph.status === "done" ? "border-accent bg-accent text-white" : ph.status === "in_progress" ? "border-info text-info" : "border-line-strong text-muted")}>
+                  ph.status === "done" ? "border-ink bg-ink text-bg" : ph.status === "in_progress" ? "border-signal text-ink" : "border-line-strong text-muted")}>
                 {ph.status === "done" ? <Check size={15} /> : i + 1}
               </button>
               <button type="button" onClick={() => setEdit(ph)} className="min-w-0 flex-1 text-left">
@@ -57,18 +57,18 @@ export function PhaseList({ project, phases, tasks }: { project: Project; phases
                 </p>
               </button>
               <div className="flex shrink-0">
-                <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => movePhase(ph.id, -1)} className="rounded-lg p-1.5 text-muted hover:bg-hover disabled:opacity-30"><ArrowUp size={16} /></button>
-                <button type="button" aria-label="Move down" disabled={i === sorted.length - 1} onClick={() => movePhase(ph.id, 1)} className="rounded-lg p-1.5 text-muted hover:bg-hover disabled:opacity-30"><ArrowDown size={16} /></button>
+                <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => movePhase(ph.id, -1)} className="rounded-full p-1.5 text-muted hover:bg-hover disabled:opacity-30"><ArrowUp size={16} /></button>
+                <button type="button" aria-label="Move down" disabled={i === sorted.length - 1} onClick={() => movePhase(ph.id, 1)} className="rounded-full p-1.5 text-muted hover:bg-hover disabled:opacity-30"><ArrowDown size={16} /></button>
               </div>
             </li>
           );
         })}
       </ol>
       {adding ? (
-        <div className="mt-3 space-y-2 rounded-xl border border-line bg-card p-3">
+        <div className="mt-3 space-y-2 rounded-2xl bg-fill p-3">
           {unused.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
-              {unused.map((n) => <button key={n} type="button" onClick={() => add(n)} className="rounded-full border border-line px-3 py-1 text-sm font-semibold hover:bg-hover">+ {n}</button>)}
+              {unused.map((n) => <button key={n} type="button" onClick={() => add(n)} className="rounded-full bg-card px-3 py-1.5 text-[13px] font-semibold hover:bg-hover">+ {n}</button>)}
             </div>
           )}
           <div className="flex gap-2">
@@ -106,7 +106,7 @@ function PhaseSheet({ phase, phases, onClose }: { phase: Phase | null; phases: P
           </Field>
           <Field label="Weight" hint="Relative size for weighted progress"><Input type="number" min={1} max={20} value={p.weight} onChange={(e) => set("weight", Math.max(1, Number(e.target.value) || 1))} /></Field>
         </div>
-        <Field label={`Progress: ${p.progress}%`}><input type="range" min={0} max={100} step={5} value={p.progress} onChange={(e) => set("progress", Number(e.target.value))} className="h-11 w-full accent-[#26241f]" /></Field>
+        <Field label={`Progress: ${p.progress}%`}><input type="range" min={0} max={100} step={5} value={p.progress} onChange={(e) => set("progress", Number(e.target.value))} className="h-11 w-full accent-[#0b0b0c]" /></Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Start"><Input type="date" value={p.startDate ?? ""} onChange={(e) => set("startDate", e.target.value || undefined)} /></Field>
           <Field label="End"><Input type="date" value={p.endDate ?? ""} onChange={(e) => set("endDate", e.target.value || undefined)} /></Field>

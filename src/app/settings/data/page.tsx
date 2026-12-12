@@ -44,7 +44,7 @@ export default function DataBackup() {
 
   return (
     <div className="max-w-3xl">
-      <PageHeader title="Data & Backup" />
+      <PageHeader eyebrow="Settings" title="Data & backup" />
       <div className="space-y-5">
         {cloud && sync ? (
           <Card className="p-4">
@@ -80,7 +80,7 @@ export default function DataBackup() {
           <SectionTitle>Backup & restore</SectionTitle>
           <div className="flex flex-wrap gap-2">
             <Button variant="primary" onClick={exportAll} disabled={!!busy}><Download size={18} /> {busy === "export" ? "Preparing…" : "Export backup (.json)"}</Button>
-            <label className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-line bg-card px-4 text-[15px] font-semibold hover:bg-hover">
+            <label className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full bg-fill px-5 text-[14px] font-semibold hover:bg-hover">
               <Upload size={18} /> {busy === "import" ? "Restoring…" : "Restore from backup"}
               <input type="file" accept="application/json,.json" hidden onChange={(e) => { importFile(e.target.files?.[0]); e.target.value = ""; }} />
             </label>

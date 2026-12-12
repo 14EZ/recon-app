@@ -66,7 +66,7 @@ export default function CompanySettings() {
   if (!loaded) return null;
   return (
     <div className="max-w-3xl">
-      <PageHeader title="Company Settings" actions={<Button variant="primary" onClick={save}>Save changes</Button>} />
+      <PageHeader eyebrow="Settings" title="Company settings" actions={<Button variant="primary" onClick={save}>Save changes</Button>} />
       <div className="space-y-5">
         <Card className="p-4">
           <SectionTitle>Company</SectionTitle>
@@ -81,10 +81,10 @@ export default function CompanySettings() {
               <li key={i} className="flex items-center gap-2">
                 <input type="color" value={st.color} onChange={(e) => setStatus(i, { color: e.target.value })} aria-label="Color" className="h-10 w-10 shrink-0 cursor-pointer rounded-lg border border-line bg-card p-1" />
                 <Input value={st.name} onChange={(e) => setStatus(i, { name: e.target.value })} className="h-10" />
-                <label className="flex shrink-0 items-center gap-1.5 text-sm font-semibold"><input type="checkbox" checked={st.active} onChange={(e) => setStatus(i, { active: e.target.checked })} className="h-5 w-5 accent-[#3f7d5c]" /> Active</label>
-                <button type="button" aria-label="Move up" onClick={() => move(i, -1)} className="rounded-lg p-1.5 text-muted hover:bg-hover"><ArrowUp size={16} /></button>
-                <button type="button" aria-label="Move down" onClick={() => move(i, 1)} className="rounded-lg p-1.5 text-muted hover:bg-hover"><ArrowDown size={16} /></button>
-                <button type="button" aria-label="Remove" onClick={() => { setS({ ...s, statuses: s.statuses.filter((_, j) => j !== i) }); setOrig(orig.filter((_, j) => j !== i)); }} className="rounded-lg p-1.5 text-muted hover:bg-hover"><Trash2 size={16} /></button>
+                <label className="flex shrink-0 items-center gap-1.5 text-sm font-semibold"><input type="checkbox" checked={st.active} onChange={(e) => setStatus(i, { active: e.target.checked })} className="h-5 w-5 accent-[#0b0b0c]" /> Active</label>
+                <button type="button" aria-label="Move up" onClick={() => move(i, -1)} className="rounded-full p-1.5 text-muted hover:bg-hover"><ArrowUp size={16} /></button>
+                <button type="button" aria-label="Move down" onClick={() => move(i, 1)} className="rounded-full p-1.5 text-muted hover:bg-hover"><ArrowDown size={16} /></button>
+                <button type="button" aria-label="Remove" onClick={() => { setS({ ...s, statuses: s.statuses.filter((_, j) => j !== i) }); setOrig(orig.filter((_, j) => j !== i)); }} className="rounded-full p-1.5 text-muted hover:bg-hover"><Trash2 size={16} /></button>
               </li>
             ))}
           </ul>
@@ -99,10 +99,10 @@ export default function CompanySettings() {
           <SectionTitle action={<Button size="sm" onClick={() => { setS({ ...s, templates: [...s.templates, { name: "New template", phases: [] }] }); setTplText([...tplText, ""]); }}><Plus size={16} /> Add</Button>}>Project templates</SectionTitle>
           <div className="space-y-4">
             {s.templates.map((t, i) => (
-              <div key={i} className="rounded-xl border border-line p-3">
+              <div key={i} className="rounded-2xl border border-line p-3">
                 <div className="mb-2 flex gap-2">
                   <Input value={t.name} onChange={(e) => setS({ ...s, templates: s.templates.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })} className="h-10 font-semibold" />
-                  <button type="button" aria-label="Remove template" onClick={() => { setS({ ...s, templates: s.templates.filter((_, j) => j !== i) }); setTplText(tplText.filter((_, j) => j !== i)); }} className="rounded-lg p-2 text-muted hover:bg-hover"><Trash2 size={16} /></button>
+                  <button type="button" aria-label="Remove template" onClick={() => { setS({ ...s, templates: s.templates.filter((_, j) => j !== i) }); setTplText(tplText.filter((_, j) => j !== i)); }} className="rounded-full p-2 text-muted hover:bg-hover"><Trash2 size={16} /></button>
                 </div>
                 <Textarea rows={4} value={tplText[i] ?? ""} onChange={(e) => setTplText(tplText.map((x, j) => (j === i ? e.target.value : x)))} placeholder="One phase per line" />
               </div>

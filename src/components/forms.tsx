@@ -255,7 +255,7 @@ export function TaskFormSheet({ initial, open, onClose }: { initial?: Partial<Ta
           <ul className="mb-2 space-y-1">
             {t.checklist.map((c) => (
               <li key={c.id} className="flex items-center gap-2 rounded-xl bg-card px-3 py-2">
-                <input type="checkbox" className="h-5 w-5 accent-[#3f7d5c]" checked={c.done} onChange={() => set("checklist", t.checklist.map((x) => x.id === c.id ? { ...x, done: !x.done } : x))} />
+                <input type="checkbox" className="h-5 w-5 accent-[#0b0b0c]" checked={c.done} onChange={() => set("checklist", t.checklist.map((x) => x.id === c.id ? { ...x, done: !x.done } : x))} />
                 <span className={cn("flex-1", c.done && "text-muted line-through")}>{c.text}</span>
                 <button type="button" aria-label="Remove item" onClick={() => set("checklist", t.checklist.filter((x) => x.id !== c.id))}><X size={16} /></button>
               </li>
@@ -347,7 +347,7 @@ export function QuickUpdateSheet({ projectId, open, onClose }: { projectId?: ID;
           <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Tile set in shower, grout tomorrow…" autoFocus />
         </div>
         <div>
-          <label className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong bg-card font-semibold text-ink-2 hover:bg-hover">
+          <label className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-fill font-semibold text-ink-2 hover:bg-hover">
             <ImagePlus size={18} /> {files.length ? `${files.length} photo${files.length > 1 ? "s" : ""} attached` : "Add photos"}
             <input type="file" accept="image/*" multiple hidden onChange={(e) => setFiles([...files, ...Array.from(e.target.files ?? [])])} />
           </label>
@@ -361,7 +361,7 @@ export function QuickUpdateSheet({ projectId, open, onClose }: { projectId?: ID;
               </Select>
             </Field>
             <Field label={`Progress: ${progress ?? proj.progress}%`}>
-              <input type="range" min={0} max={100} step={5} value={progress ?? proj.progress} onChange={(e) => setProgress(Number(e.target.value))} className="h-11 w-full accent-[#26241f]" disabled={proj.progressMode !== "manual"} title={proj.progressMode !== "manual" ? "Progress is calculated automatically for this job" : undefined} />
+              <input type="range" min={0} max={100} step={5} value={progress ?? proj.progress} onChange={(e) => setProgress(Number(e.target.value))} className="h-11 w-full accent-[#0b0b0c]" disabled={proj.progressMode !== "manual"} title={proj.progressMode !== "manual" ? "Progress is calculated automatically for this job" : undefined} />
             </Field>
           </div>
         )}
@@ -415,13 +415,13 @@ export function PhotoUploadSheet({ open, onClose, initial }: { open: boolean; on
         <Field label="Job"><ProjectPicker value={pid} onChange={setPid} /></Field>
         <div className="grid grid-cols-4 gap-2">
           {previews.map((u, i) => (
-            <div key={u} className="relative aspect-square overflow-hidden rounded-xl bg-hover">
+            <div key={u} className="relative aspect-square overflow-hidden rounded-2xl bg-fill">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={u} alt="" className="h-full w-full object-cover" />
               <button type="button" aria-label="Remove" onClick={() => setFiles(files.filter((_, j) => j !== i))} className="absolute right-1 top-1 rounded-full bg-ink/70 p-1 text-white"><X size={12} /></button>
             </div>
           ))}
-          <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-line-strong bg-card text-xs font-semibold text-ink-2 hover:bg-hover">
+          <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl bg-fill text-xs font-semibold text-ink-2 hover:bg-hover">
             <ImagePlus size={20} /> Add
             <input type="file" accept="image/*" multiple hidden onChange={(e) => setFiles([...files, ...Array.from(e.target.files ?? [])])} />
           </label>

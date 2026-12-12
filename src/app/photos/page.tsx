@@ -37,14 +37,14 @@ export default function PhotosPage() {
 
   return (
     <div>
-      <PageHeader title="Photos" subtitle={`${photos.length} photos`}
+      <PageHeader eyebrow={`${photos.length} photos`} title="Photos"
         actions={<>
           {!select && photos.length > 0 && <Button onClick={() => setSelect(true)}><CheckSquare size={18} /> Select</Button>}
           <Button variant="primary" onClick={() => ui.pickPhotos({ projectId: pid || undefined, camera: true })}><Camera size={18} /> Take photo</Button>
           <Button onClick={() => ui.pickPhotos({ projectId: pid || undefined })}><Plus size={18} /> Upload</Button>
         </>} />
       <div className="mb-3 flex flex-col gap-2 md:flex-row">
-        <Select value={pid} onChange={(e) => setPid(e.target.value)} className="md:w-72" aria-label="Project">
+        <Select value={pid} onChange={(e) => setPid(e.target.value)} className="bg-card! md:w-72" aria-label="Project">
           <option value="">All projects</option>
           {projects.sort((a, b) => a.name.localeCompare(b.name)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </Select>
@@ -56,7 +56,7 @@ export default function PhotosPage() {
       </div>
 
       {select && (
-        <div className="sticky top-14 z-20 mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-card p-2 shadow md:top-16">
+        <div className="sticky top-[76px] z-20 mb-4 flex flex-wrap items-center gap-2 rounded-full bg-card p-1.5 shadow-[0_6px_20px_rgba(11,11,12,.1)] md:top-20">
           <Button size="sm" variant="ghost" onClick={exitSelect}><X size={16} /> Cancel</Button>
           <span className="text-sm font-semibold">{sel.size} selected</span>
           <Select value="" disabled={!sel.size} onChange={(e) => e.target.value && batchCategory(e.target.value)} className="h-9 w-auto py-0 text-sm" aria-label="Set category">
@@ -74,7 +74,7 @@ export default function PhotosPage() {
           </div>
         ) : byDay.map(([day, ps]) => (
           <section key={day} className="mb-5">
-            <h2 className="mb-2 text-sm font-bold uppercase tracking-wide text-muted">{fmtDay(day)}</h2>
+            <h2 className="mb-2 px-1 text-[12px] font-semibold uppercase tracking-[0.12em] text-muted">{fmtDay(day)}</h2>
             <PhotoGrid photos={ps} />
           </section>
         ))}
@@ -85,7 +85,7 @@ export default function PhotosPage() {
 function Selectable({ photo, on, onClick }: { photo: Photo; on: boolean; onClick: () => void }) {
   const url = useFileUrl(photo.thumbId);
   return (
-    <button type="button" onClick={onClick} aria-pressed={on} className={cn("relative aspect-square overflow-hidden rounded-xl bg-hover ring-offset-2", on && "ring-2 ring-ink")}>
+    <button type="button" onClick={onClick} aria-pressed={on} className={cn("relative aspect-square overflow-hidden rounded-2xl bg-fill ring-offset-2", on && "ring-2 ring-ink")}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {url && <img src={url} alt="" className={cn("h-full w-full object-cover", on && "opacity-80")} />}
       <span className={cn("absolute right-1.5 top-1.5 h-5 w-5 rounded-full border-2 border-white", on ? "bg-ink" : "bg-black/20")} />

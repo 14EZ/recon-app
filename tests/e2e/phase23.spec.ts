@@ -8,8 +8,9 @@ test("navigation matches the mockup", async ({ page }, info) => {
   await page.goto("/");
   if (info.project.name === "mobile") await page.getByRole("button", { name: "Open menu" }).click();
   const nav = page.getByRole("navigation", { name: "Main" }).filter({ visible: true });
+  const settingsItems = info.project.name === "mobile" ? ["Company Settings", "Notifications", "Data & Backup", "Settings"] : ["Settings"];
   for (const label of ["Dashboard", "My Stuff", "Projects", "Daily Logs", "Tasks", "Photos", "Schedule", "Map", "Customers", "Contacts",
-    "Documents", "Portfolio", "Before & After", "Company Settings", "Notifications", "Data & Backup", "Settings"]) {
+    "Documents", "Portfolio", "Before & After", ...settingsItems]) {
     await expect(nav.getByRole("link", { name: label, exact: true })).toBeVisible();
   }
 });
@@ -33,7 +34,7 @@ test("schedule: views, overlap warning, create event", async ({ page }) => {
 
 test("contacts and documents on a project", async ({ page }) => {
   await page.goto("/contacts/");
-  await page.getByRole("button", { name: "New contact" }).click();
+  await page.getByRole("main").getByRole("button", { name: "New", exact: true }).click();
   const c = page.getByRole("dialog", { name: "New contact" });
   await c.getByLabel("Company").fill("Acme Tile");
   await c.getByLabel("Trade").fill("Tile");
@@ -46,7 +47,7 @@ test("contacts and documents on a project", async ({ page }) => {
   await page.getByRole("combobox", { name: "Link a contact" }).selectOption({ label: "Acme Tile (Tile)" });
   await expect(page.getByRole("button", { name: /Acme Tile/ })).toBeVisible();
 
-  await page.getByRole("button", { name: /^Documents/ }).click();
+  await page.getByRole("tab", { name: /^Documents/ }).click();
   await page.getByRole("main").getByRole("button", { name: "Add documents" }).click();
   const d = page.getByRole("dialog", { name: "Add documents" });
   await d.locator("input[type=file]").setInputFiles({ name: "permit-1234.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%%EOF") });
@@ -78,7 +79,7 @@ test("map: job pins and route builder", async ({ page }) => {
 test("photos: annotate, portfolio, before & after", async ({ page }) => {
   await page.goto("/projects/");
   await page.getByText("[Sample] Chen kitchen remodel").click();
-  await page.getByRole("button", { name: /^Photos/ }).click();
+  await page.getByRole("tab", { name: /^Photos/ }).click();
   for (const cat of ["Before", "After"]) {
     await page.getByRole("button", { name: "Upload", exact: true }).click();
     await page.locator('input[type=file][accept="image/*"]').last().setInputFiles(img);

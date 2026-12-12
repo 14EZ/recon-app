@@ -1,40 +1,82 @@
 "use client";
+import { Bell, ChevronRight, Database, Smartphone, Target } from "lucide-react";
 import Link from "next/link";
-import { Card, PageHeader, SectionTitle } from "@/components/ui";
+import type { ReactNode } from "react";
+import { Card, Eyebrow, PageHeader, Switch } from "@/components/ui";
 import { useUI } from "@/components/ui-context";
 import { store } from "@/lib/data";
 import { useSettings } from "@/lib/hooks";
 
+function Group({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <section>
+      <Eyebrow className="mb-2 px-1 text-[11px]">{label}</Eyebrow>
+      {children}
+    </section>
+  );
+}
+
+function Row({ href, title, sub, value, icon }: { href?: string; title: string; sub?: string; value?: string; icon?: ReactNode }) {
+  const inner = (
+    <>
+      {icon && <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-fill">{icon}</span>}
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">{title}</span>
+        {sub && <span className="block text-[13px] text-muted">{sub}</span>}
+      </span>
+      {value && <span className="text-[15px] text-muted">{value}</span>}
+      {href && <ChevronRight size={18} className="shrink-0 text-muted" />}
+    </>
+  );
+  const cls = "flex items-center gap-3 border-b border-line px-4 py-3.5 last:border-0";
+  return href ? <Link href={href} className={`${cls} hover:bg-fill/60`}>{inner}</Link> : <div className={cls}>{inner}</div>;
+}
+
 export default function SettingsPage() {
   const s = useSettings();
   const ui = useUI();
-  const toggle = async () => { await store.saveSettings({ ...s, remindMissingUpdates: !s.remindMissingUpdates }); ui.toast("Saved"); };
+  const toggle = async (v: boolean) => { await store.saveSettings({ ...s, remindMissingUpdates: v }); ui.toast("Saved"); };
   return (
-    <div className="max-w-3xl">
-      <PageHeader title="Settings" />
+    <div className="max-w-2xl">
+      <PageHeader eyebrow="Preferences" title="Settings" />
       <div className="space-y-5">
-        <Card className="p-4">
-          <SectionTitle>Reminders</SectionTitle>
-          <label className="flex items-center justify-between gap-4">
-            <span><span className="block font-semibold">Missing daily update reminders</span><span className="block text-sm text-muted">Flag active jobs without an update today in My Stuff.</span></span>
-            <input type="checkbox" checked={s.remindMissingUpdates} onChange={toggle} className="h-6 w-6 shrink-0 accent-[#3f7d5c]" />
-          </label>
-        </Card>
-        <Card className="p-4">
-          <SectionTitle>Regional</SectionTitle>
-          <p className="text-[15px] text-ink-2">Pacific Time (America/Los_Angeles) · US addresses · imperial units</p>
-        </Card>
-        <Card className="p-4">
-          <SectionTitle>Install on your phone</SectionTitle>
-          <p className="text-[15px] text-ink-2">iPhone: open in Safari → Share → <b>Add to Home Screen</b>. Android: Chrome menu → <b>Install app</b>. It then opens full-screen like a native app.</p>
-        </Card>
-        <Card className="p-4">
-          <SectionTitle>More</SectionTitle>
-          <ul className="space-y-2 font-semibold">
-            <li><Link href="/settings/company" className="hover:underline">Company settings — statuses, phases, templates, photo categories →</Link></li>
-            <li><Link href="/settings/data" className="hover:underline">Data & backup — export, restore, sample data →</Link></li>
-          </ul>
-        </Card>
+        <Group label="Reminders">
+          <Card className="flex items-center gap-4 px-4 py-3.5">
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold">Missing daily update reminders</span>
+              <span className="block text-[13px] text-muted">Flag active jobs without an update today in My Stuff</span>
+            </span>
+            <Switch checked={s.remindMissingUpdates} onChange={toggle} label="Missing daily update reminders" />
+          </Card>
+        </Group>
+
+        <Group label="Regional">
+          <Card className="overflow-hidden">
+            <Row title="Time zone" value="Pacific Time" />
+            <Row title="Address format" value="United States" />
+            <Row title="Units" value="Imperial" />
+          </Card>
+        </Group>
+
+        <Group label="Install on your phone">
+          <div className="rounded-[22px] bg-ink p-4 text-bg md:rounded-[28px]">
+            {[["iPhone", "Safari → Share → ", "Add to Home Screen"], ["Android", "Chrome menu → ", "Install app"]].map(([d, how, act]) => (
+              <div key={d} className="mb-3 flex items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10"><Smartphone size={18} /></span>
+                <p className="text-[15px]"><b>{d}</b> <span className="text-bg/70">{how}</span><b>{act}</b></p>
+              </div>
+            ))}
+            <p className="text-[13px] text-bg/70">recon then opens full-screen, like a native app.</p>
+          </div>
+        </Group>
+
+        <Group label="More">
+          <Card className="overflow-hidden">
+            <Row href="/settings/company" icon={<Target size={17} />} title="Company settings" sub="Statuses, phases, templates, salesmen, categories" />
+            <Row href="/notifications" icon={<Bell size={17} />} title="Notifications" sub="Event, task and daily-update reminders" />
+            <Row href="/settings/data" icon={<Database size={17} />} title="Data & backup" sub="Sync, export, restore, sample data" />
+          </Card>
+        </Group>
       </div>
     </div>
   );

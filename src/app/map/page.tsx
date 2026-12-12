@@ -12,7 +12,7 @@ import { GOOGLE_MAPS_KEY, MAX_ROUTE_STOPS, geocode, googleDirections, googleRout
 import { useSettings, useTable } from "@/lib/hooks";
 import type { Project } from "@/lib/types";
 
-const loading = () => <div className="h-full animate-pulse bg-hover" />;
+const loading = () => <div className="h-full animate-pulse bg-fill" />;
 const MapView = GOOGLE_MAPS_KEY
   ? dynamic(() => import("@/components/GoogleProjectMap"), { ssr: false, loading })
   : dynamic(() => import("@/components/ProjectMap"), { ssr: false, loading });
@@ -89,7 +89,7 @@ export default function MapPage() {
 
   return (
     <div>
-      <PageHeader title="Map" subtitle="Find job sites and build a driving route" />
+      <PageHeader eyebrow="Job sites & routes" title="Map" />
       <div className="no-scrollbar -mx-4 mb-3 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
         {(["active", "all", "completed"] as F[]).map((f) => <Chip key={f} active={filter === f} onClick={() => setFilter(f)}>{{ active: "Active", all: "All open", completed: "Completed" }[f]}</Chip>)}
         <span className="mx-1 w-px shrink-0 bg-line" />
@@ -119,9 +119,9 @@ export default function MapPage() {
                       <span className="block truncate text-sm font-semibold">{p.name}</span>
                       <span className="block truncate text-xs text-muted">{p.address || "No address"}</span>
                     </button>
-                    <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)} className="rounded-lg p-1 text-muted hover:bg-hover disabled:opacity-30"><ArrowUp size={15} /></button>
-                    <button type="button" aria-label="Move down" disabled={i === stops.length - 1} onClick={() => move(i, 1)} className="rounded-lg p-1 text-muted hover:bg-hover disabled:opacity-30"><ArrowDown size={15} /></button>
-                    <button type="button" aria-label="Remove stop" onClick={() => toggleStop(p.id)} className="rounded-lg p-1 text-muted hover:bg-hover"><X size={15} /></button>
+                    <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)} className="rounded-full p-1 text-muted hover:bg-hover disabled:opacity-30"><ArrowUp size={15} /></button>
+                    <button type="button" aria-label="Move down" disabled={i === stops.length - 1} onClick={() => move(i, 1)} className="rounded-full p-1 text-muted hover:bg-hover disabled:opacity-30"><ArrowDown size={15} /></button>
+                    <button type="button" aria-label="Remove stop" onClick={() => toggleStop(p.id)} className="rounded-full p-1 text-muted hover:bg-hover"><X size={15} /></button>
                   </li>
                 ))}
               </ol>
@@ -152,10 +152,10 @@ export default function MapPage() {
                 </div>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {(p.address || p.lat != null) && <>
-                    <button type="button" onClick={() => toggleStop(p.id)} className={cn("inline-flex h-8 items-center gap-1 rounded-lg border px-2 text-xs font-semibold", onRoute ? "border-ink bg-ink text-white" : "border-line hover:bg-hover")}>
+                    <button type="button" onClick={() => toggleStop(p.id)} className={cn("inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold", onRoute ? "bg-ink text-bg" : "bg-fill hover:bg-hover")}>
                       {onRoute ? <><X size={13} /> Stop {route.indexOf(p.id) + 1}</> : <><Plus size={13} /> Add to route</>}
                     </button>
-                    <a href={googleDirections(p.address, p)} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1 rounded-lg border border-line px-2 text-xs font-semibold hover:bg-hover"><Navigation size={13} /> Directions</a>
+                    <a href={googleDirections(p.address, p)} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-full bg-fill px-3.5 text-[13px] font-semibold hover:bg-hover"><Navigation size={13} /> Directions</a>
                   </>}
                 </div>
               </Card>

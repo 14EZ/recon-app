@@ -12,19 +12,21 @@ export function useSyncStatus(): SyncStatus | null {
   return s;
 }
 
-/** Small cloud indicator in the header; links to Data & Backup. */
+/** Round cloud button in the header (links to Data & Backup). A Signal dot means changes are waiting or need attention. */
 export function SyncBadge() {
   const s = useSyncStatus();
   if (!s) return null;
-  const { icon: Icon, text, cls } =
-    s.state === "syncing" ? { icon: RefreshCw, text: "Syncing", cls: "text-muted [&>svg]:animate-spin" }
-    : s.state === "offline" ? { icon: CloudOff, text: s.pending ? `Offline · ${s.pending} waiting` : "Offline", cls: "text-warn" }
-    : s.state === "error" ? { icon: CloudAlert, text: "Sync problem", cls: "text-danger" }
-    : s.pending ? { icon: RefreshCw, text: `${s.pending} waiting`, cls: "text-muted" }
-    : { icon: Cloud, text: "Synced", cls: "text-muted" };
+  const { icon: Icon, text, dot } =
+    s.state === "syncing" ? { icon: RefreshCw, text: "Syncing…", dot: false }
+    : s.state === "offline" ? { icon: CloudOff, text: s.pending ? `Offline · ${s.pending} waiting to upload` : "Offline", dot: s.pending > 0 }
+    : s.state === "error" ? { icon: CloudAlert, text: `Sync problem${s.error ? ": " + s.error : ""}`, dot: true }
+    : s.pending ? { icon: RefreshCw, text: `${s.pending} waiting to upload`, dot: true }
+    : { icon: Cloud, text: "All changes synced", dot: false };
   return (
-    <Link href="/settings/data" title={s.error ?? text} className={cn("flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-2 text-xs font-semibold hover:bg-hover", cls)}>
-      <Icon size={16} /><span className="hidden sm:inline md:inline">{text}</span>
+    <Link href="/settings/data" aria-label={text} title={text}
+      className={cn("relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-card text-ink transition hover:brightness-95", s.state === "syncing" && "[&>svg]:animate-spin", s.state === "error" && "text-danger")}>
+      <Icon size={18} strokeWidth={1.8} />
+      {dot && <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-signal ring-2 ring-card" />}
     </Link>
   );
 }

@@ -30,7 +30,7 @@ function CustomerDetail() {
     ui.openProjectForm(p.id);
     router.push(`/project?id=${p.id}`);
   };
-  const action = "inline-flex h-11 items-center gap-2 rounded-xl border border-line bg-card px-4 font-semibold hover:bg-hover";
+  const action = "inline-flex h-11 items-center gap-2 rounded-full bg-card px-5 text-[14px] font-semibold hover:bg-hover";
   return (
     <div>
       <Link href="/customers" className="mb-3 inline-flex items-center gap-1 text-sm font-semibold text-muted hover:text-ink"><ArrowLeft size={16} /> Customers</Link>

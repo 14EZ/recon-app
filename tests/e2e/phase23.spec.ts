@@ -2,6 +2,13 @@
 import { expect, test } from "@playwright/test";
 import path from "node:path";
 
+/** Opens a project from /projects. On wide screens a row click shows the side panel; "Open project" goes to the page. */
+async function openProject(page: import("@playwright/test").Page, name: string) {
+  await page.getByText(name, { exact: true }).first().click();
+  const open = page.getByRole("link", { name: "Open project" });
+  if (await open.isVisible()) await open.click();
+}
+
 const img = path.join(__dirname, "site.png");
 
 test("navigation matches the mockup", async ({ page }, info) => {
@@ -34,16 +41,16 @@ test("schedule: views, overlap warning, create event", async ({ page }) => {
 
 test("contacts and documents on a project", async ({ page }) => {
   await page.goto("/contacts/");
-  await page.getByRole("main").getByRole("button", { name: "New", exact: true }).click();
+  await page.getByRole("main").getByRole("button", { name: /^New( contact)?$/ }).click();
   const c = page.getByRole("dialog", { name: "New contact" });
   await c.getByLabel("Company").fill("Acme Tile");
   await c.getByLabel("Trade").fill("Tile");
   await c.getByLabel("Phone").fill("503-555-0000");
   await c.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Acme Tile")).toBeVisible();
+  await expect(page.getByText("Acme Tile").first()).toBeVisible();
 
   await page.goto("/projects/");
-  await page.getByText("[Sample] Lopez master bathroom remodel").click();
+  await openProject(page, "[Sample] Lopez master bathroom remodel");
   await page.getByRole("combobox", { name: "Link a contact" }).selectOption({ label: "Acme Tile (Tile)" });
   await expect(page.getByRole("button", { name: /Acme Tile/ })).toBeVisible();
 
@@ -78,7 +85,7 @@ test("map: job pins and route builder", async ({ page }) => {
 
 test("photos: annotate, portfolio, before & after", async ({ page }) => {
   await page.goto("/projects/");
-  await page.getByText("[Sample] Chen kitchen remodel").click();
+  await openProject(page, "[Sample] Chen kitchen remodel");
   await page.getByRole("tab", { name: /^Photos/ }).click();
   for (const cat of ["Before", "After"]) {
     await page.getByRole("button", { name: "Upload", exact: true }).click();

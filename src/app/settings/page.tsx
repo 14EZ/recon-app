@@ -7,11 +7,21 @@ import { useUI } from "@/components/ui-context";
 import { store } from "@/lib/data";
 import { useSettings } from "@/lib/hooks";
 
-function Group({ label, children }: { label: string; children: ReactNode }) {
-  return (
+/** Phone: eyebrow above a card. Website: the title sits inside the card (v2 design). */
+function Group({ label, children, bare }: { label: string; children: ReactNode; bare?: boolean }) {
+  if (bare) return (
     <section>
       <Eyebrow className="mb-2 px-1 text-[11px]">{label}</Eyebrow>
       {children}
+    </section>
+  );
+  return (
+    <section>
+      <Eyebrow className="mb-2 px-1 text-[11px] md:hidden">{label}</Eyebrow>
+      <Card className="overflow-hidden md:px-3 md:pb-2 md:pt-5">
+        <h2 className="hidden px-4 pb-1 font-display text-[22px] font-medium md:block">{label}</h2>
+        {children}
+      </Card>
     </section>
   );
 }
@@ -28,7 +38,7 @@ function Row({ href, title, sub, value, icon }: { href?: string; title: string; 
       {href && <ChevronRight size={18} className="shrink-0 text-muted" />}
     </>
   );
-  const cls = "flex items-center gap-3 border-b border-line px-4 py-3.5 last:border-0";
+  const cls = "flex items-center gap-3 border-b border-line px-4 py-3.5 last:border-0 md:py-4";
   return href ? <Link href={href} className={`${cls} hover:bg-fill/60`}>{inner}</Link> : <div className={cls}>{inner}</div>;
 }
 
@@ -37,28 +47,35 @@ export default function SettingsPage() {
   const ui = useUI();
   const toggle = async (v: boolean) => { await store.saveSettings({ ...s, remindMissingUpdates: v }); ui.toast("Saved"); };
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-2xl md:max-w-none">
       <PageHeader eyebrow="Preferences" title="Settings" />
-      <div className="space-y-5">
+      <div className="space-y-5 md:space-y-4">
         <Group label="Reminders">
-          <Card className="flex items-center gap-4 px-4 py-3.5">
+          <div className="flex items-center gap-4 px-4 py-3.5">
             <span className="min-w-0 flex-1">
               <span className="block font-semibold">Missing daily update reminders</span>
               <span className="block text-[13px] text-muted">Flag active jobs without an update today in My Stuff</span>
             </span>
             <Switch checked={s.remindMissingUpdates} onChange={toggle} label="Missing daily update reminders" />
-          </Card>
+          </div>
         </Group>
 
         <Group label="Regional">
-          <Card className="overflow-hidden">
+          <>
             <Row title="Time zone" value="Pacific Time" />
             <Row title="Address format" value="United States" />
             <Row title="Units" value="Imperial" />
-          </Card>
+          </>
         </Group>
 
-        <Group label="Install on your phone">
+        <Group label="More">
+          <>
+            <Row href="/settings/company" icon={<Target size={17} />} title="Company settings" sub="Statuses, phases, templates, salesmen, categories" />
+            <Row href="/notifications" icon={<Bell size={17} />} title="Notifications" sub="Event, task and daily-update reminders" />
+            <Row href="/settings/data" icon={<Database size={17} />} title="Data & backup" sub="Sync, export, restore, sample data" />
+          </>
+        </Group>
+        <Group label="Install on your phone" bare>
           <div className="rounded-[22px] bg-ink p-4 text-bg md:rounded-[28px]">
             {[["iPhone", "Safari → Share → ", "Add to Home Screen"], ["Android", "Chrome menu → ", "Install app"]].map(([d, how, act]) => (
               <div key={d} className="mb-3 flex items-center gap-3">
@@ -70,13 +87,6 @@ export default function SettingsPage() {
           </div>
         </Group>
 
-        <Group label="More">
-          <Card className="overflow-hidden">
-            <Row href="/settings/company" icon={<Target size={17} />} title="Company settings" sub="Statuses, phases, templates, salesmen, categories" />
-            <Row href="/notifications" icon={<Bell size={17} />} title="Notifications" sub="Event, task and daily-update reminders" />
-            <Row href="/settings/data" icon={<Database size={17} />} title="Data & backup" sub="Sync, export, restore, sample data" />
-          </Card>
-        </Group>
       </div>
     </div>
   );

@@ -13,15 +13,24 @@ test("create job → update → photo → task → search → reload keeps data"
   await expect(page.getByText("Missing today's update")).toBeVisible();
   await shot("dashboard", page, info);
 
-  // Create a customer + job through Quick add.
-  await page.getByRole("button", { name: "Quick add" }).filter({ visible: true }).click();
-  await page.getByRole("button", { name: /Customer Directory entry/ }).click();
+  // Create a customer + job (Quick add on phones, page buttons on desktop).
+  if (mobile) {
+    await page.getByRole("button", { name: "Quick add" }).click();
+    await page.getByRole("button", { name: /Customer Directory entry/ }).click();
+  } else {
+    await page.goto("/customers/");
+    await page.getByRole("main").getByRole("button", { name: "New" }).click();
+  }
   await page.getByLabel("Full name *").fill("Test Customer");
   await page.getByLabel("Property address").fill("500 Pine St, Bend, OR 97701");
   await page.getByRole("button", { name: "Save" }).click();
 
-  await page.getByRole("button", { name: "Quick add" }).filter({ visible: true }).click();
-  await page.getByRole("button", { name: /Project New job/ }).click();
+  if (mobile) {
+    await page.getByRole("button", { name: "Quick add" }).click();
+    await page.getByRole("button", { name: /Project New job/ }).click();
+  } else {
+    await page.getByRole("button", { name: "New project" }).click();
+  }
   const job = page.getByRole("dialog", { name: "New job" });
   await expect(job.getByLabel("Job address")).toBeVisible();
   await expect(job.getByText("Email")).toHaveCount(0); // minimal form
@@ -65,11 +74,11 @@ test("create job → update → photo → task → search → reload keeps data"
   await tdlg.getByLabel("Due date").fill("2020-01-01");
   await tdlg.getByRole("button", { name: "Add task" }).click();
 
-  await page.getByRole("button", { name: /^Photos/ }).click();
+  await page.getByRole("tab", { name: /^Photos/ }).click();
   await expect(page.locator("img[alt='During']").first()).toBeVisible();
-  await page.getByRole("button", { name: /^Daily Logs/ }).click();
+  await page.getByRole("tab", { name: /^Daily Logs/ }).click();
   await expect(page.getByText("Demo complete, debris hauled")).toBeVisible();
-  await page.getByRole("button", { name: "Overview" }).click();
+  await page.getByRole("tab", { name: "Overview" }).click();
   await expect(page.getByText("Status: In Progress → Punch List")).toBeVisible();
 
   // Search by customer, address.
@@ -86,7 +95,8 @@ test("create job → update → photo → task → search → reload keeps data"
   await page.goto("/");
   await page.reload();
   await expect(page.getByText("Order replacement valve").first()).toBeVisible();
-  await expect(page.getByText(/Overdue ·/).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Overdue/ })).toBeVisible();
+  await expect(page.getByText("Jan 1", { exact: true }).first()).toBeVisible(); // overdue date shown in red
   await page.goto("/tasks/");
   await page.getByRole("button", { name: "Board" }).click();
   await expect(page.getByText("Order replacement valve")).toBeVisible();
@@ -119,7 +129,7 @@ test("full daily log autosaves as draft, then publishes", async ({ page }) => {
 
 test("job without nickname is named by its address; new customer added inline", async ({ page }) => {
   await page.goto("/projects/");
-  await page.getByRole("main").getByRole("button", { name: "New project" }).click();
+  await page.getByRole("main").getByRole("button", { name: "New", exact: true }).click();
   const job = page.getByRole("dialog", { name: "New job" });
   await job.getByRole("button", { name: "Add job" }).click();
   await expect(job.getByText("Enter the job address")).toBeVisible();

@@ -78,6 +78,14 @@ Location & privacy: the app never asks for or stores your location. The map only
 
 Sample jobs, customers, contacts and events are labeled **[Sample]** / **(sample)** and are removed with *Data & Backup → Remove sample data*.
 
+## Design
+
+The interface follows the recon design system (`recon-redes.html`): warm ground `#F2F0EB`, white surfaces without borders,
+ink `#0B0B0C` for every primary action, and one Signal accent `#FF5A1F` per view (the missing-update block, the camera).
+Headings and numbers use Space Grotesk, text uses Inter (self-hosted via `next/font`). Controls are pills; cards use
+22 px (phone) / 28 px (desktop) radii. Shared pieces live in `src/components/ui.tsx`; the loading screen is the wordmark
+with the raised half-o dropping in (logo only).
+
 ## Architecture
 
 ```

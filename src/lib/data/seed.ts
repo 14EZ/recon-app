@@ -1,9 +1,23 @@
 import { store, uid } from ".";
+import { DEFAULT_SETTINGS, LEGACY_STATUS_COLORS } from "./defaults";
 import { addDays, today } from "../dates";
 import {
   blankContact, blankCustomer, blankEvent, blankLog, blankPhase, blankProject, blankTask,
 } from "../actions";
 import type { Contact, Customer, DailyLog, Phase, Project, ScheduleEvent, Task } from "../types";
+
+/** Moves untouched default status colours to the redesign palette (keeps any the owner changed). */
+export async function migrateStatusColors() {
+  const s = await store.getSettings();
+  let changed = false;
+  const statuses = s.statuses.map((st) => {
+    const legacy = LEGACY_STATUS_COLORS[st.name];
+    const fresh = DEFAULT_SETTINGS.statuses.find((d) => d.name === st.name);
+    if (legacy && fresh && st.color.toLowerCase() === legacy) { changed = true; return { ...st, color: fresh.color }; }
+    return st;
+  });
+  if (changed) await store.saveSettings({ ...s, statuses });
+}
 
 /** Seeds clearly-labeled, removable sample jobs on first run. */
 export async function seedIfNeeded() {

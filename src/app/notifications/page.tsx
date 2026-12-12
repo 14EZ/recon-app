@@ -3,7 +3,7 @@ import { Bell, BellOff } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { notify } from "@/components/ReminderEngine";
 import { fmtHM, typeLabel } from "@/components/schedule";
-import { Button, Card, Field, Input, PageHeader, SectionTitle, Select } from "@/components/ui";
+import { Button, Card, Field, Input, PageHeader, SectionTitle, Select, Switch } from "@/components/ui";
 import { useUI } from "@/components/ui-context";
 import { store } from "@/lib/data";
 import { addDays, fmtDay, today } from "@/lib/dates";
@@ -31,7 +31,7 @@ export default function NotificationsPage() {
 
   return (
     <div className="max-w-3xl">
-      <PageHeader title="Notifications" subtitle="Personal reminders for this device" />
+      <PageHeader eyebrow="Personal reminders" title="Notifications" />
       <div className="space-y-5">
         <Card className="p-4">
           <SectionTitle>Device notifications</SectionTitle>
@@ -39,7 +39,7 @@ export default function NotificationsPage() {
             : perm === "denied" ? <p className="text-[15px] text-ink-2">Notifications are blocked for this site. Allow them in your browser or phone settings, then come back. Reminders still appear inside the app.</p>
             : s.notificationsEnabled && perm === "granted" ? (
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-2 font-semibold text-accent"><Bell size={18} /> On</span>
+                <span className="inline-flex items-center gap-2 font-semibold text-ink"><Bell size={18} /> On</span>
                 <Button size="sm" onClick={() => notify("Test reminder", "Notifications are working.", "/notifications")}>Send test</Button>
                 <Button size="sm" variant="ghost" onClick={() => save({ notificationsEnabled: false })}><BellOff size={16} /> Turn off</Button>
               </div>
@@ -54,14 +54,14 @@ export default function NotificationsPage() {
               {[[15, "15 minutes before"], [30, "30 minutes before"], [60, "1 hour before"], [120, "2 hours before"], [240, "4 hours before"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </Select>
           </Field>
-          <label className="flex items-center justify-between gap-4">
+          <div className="flex items-center justify-between gap-4">
             <span><span className="block font-semibold">Tasks due today and overdue</span><span className="block text-sm text-muted">One summary each morning at 7:00 AM.</span></span>
-            <input type="checkbox" checked={s.remindTasksDue} onChange={(e) => save({ remindTasksDue: e.target.checked })} className="h-6 w-6 shrink-0 accent-[#3f7d5c]" />
-          </label>
-          <label className="flex items-center justify-between gap-4">
+            <Switch checked={s.remindTasksDue} onChange={(v) => save({ remindTasksDue: v })} label="Tasks due today and overdue" />
+          </div>
+          <div className="flex items-center justify-between gap-4">
             <span><span className="block font-semibold">Missing daily updates</span><span className="block text-sm text-muted">Active jobs without an update today.</span></span>
-            <input type="checkbox" checked={s.remindMissingUpdates} onChange={(e) => save({ remindMissingUpdates: e.target.checked })} className="h-6 w-6 shrink-0 accent-[#3f7d5c]" />
-          </label>
+            <Switch checked={s.remindMissingUpdates} onChange={(v) => save({ remindMissingUpdates: v })} label="Missing daily updates" />
+          </div>
           {s.remindMissingUpdates && (
             <Field label="Remind about missing updates after (Pacific)" className="md:w-60">
               <Input type="time" value={s.missingUpdateTime} onChange={(e) => e.target.value && save({ missingUpdateTime: e.target.value })} />

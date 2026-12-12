@@ -41,13 +41,13 @@ export function DocList({ docs, showProject = true }: { docs: DocFile[]; showPro
           return (
             <li key={d.id} className="flex items-center gap-3 py-2.5">
               <button type="button" onClick={() => setPreview(d)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-hover text-ink-2"><Icon size={19} /></span>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-fill text-ink"><Icon size={19} /></span>
                 <span className="min-w-0">
                   <span className="block truncate font-semibold">{d.name}</span>
                   <span className="block truncate text-xs text-muted">{d.category} · {fmtSize(d.size)} · {fmtDateTime(d.uploadedAt)}{showProject && p ? ` · ${p.name}` : ""}</span>
                 </span>
               </button>
-              <button type="button" aria-label={`Download ${d.name}`} onClick={() => openBlob(d, true)} className="rounded-xl p-2 text-ink-2 hover:bg-hover"><Download size={18} /></button>
+              <button type="button" aria-label={`Download ${d.name}`} onClick={() => openBlob(d, true)} className="rounded-full p-2 text-ink-2 hover:bg-fill"><Download size={18} /></button>
             </li>
           );
         })}
@@ -83,14 +83,14 @@ function DocPreview({ doc, onClose }: { doc: DocFile; onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-[60] flex flex-col bg-bg" role="dialog" aria-modal="true" aria-label={d.name}>
       <div className="flex items-center gap-2 border-b border-line px-3 py-2">
-        <button type="button" onClick={onClose} aria-label="Close" className="rounded-xl p-2 hover:bg-hover"><X size={22} /></button>
+        <button type="button" onClick={onClose} aria-label="Close" className="rounded-full p-2 hover:bg-fill"><X size={22} /></button>
         <p className="min-w-0 flex-1 truncate font-bold">{d.name}</p>
         <Button size="sm" onClick={() => openBlob(d, false)}><ExternalLink size={16} /> Open</Button>
         <Button size="sm" onClick={() => openBlob(d, true)}><Download size={16} /> Download</Button>
         <Button size="sm" variant="danger" onClick={remove} aria-label="Delete"><Trash2 size={16} /></Button>
       </div>
       <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[minmax(0,1fr)_300px]">
-        <div className={cn("flex min-h-0 items-center justify-center overflow-auto bg-hover p-2", !url && "animate-pulse")}>
+        <div className={cn("flex min-h-0 items-center justify-center overflow-auto bg-fill p-2", !url && "animate-pulse")}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {url && isImg && <img src={url} alt={d.name} className="max-h-full max-w-full object-contain" />}
           {url && isPdf && <iframe src={url} title={d.name} className="h-full min-h-[60vh] w-full rounded-xl bg-white" />}
@@ -110,7 +110,7 @@ function DocPreview({ doc, onClose }: { doc: DocFile; onClose: () => void }) {
           {phase && <p className="text-sm">Phase: <b>{phase.name}</b></p>}
           {task && <p className="text-sm">Task: <b>{task.title}</b></p>}
           <label className="block"><span className="mb-1 block text-sm font-semibold text-ink-2">Notes</span>
-            <textarea defaultValue={d.notes} onBlur={(e) => e.target.value !== d.notes && patch({ notes: e.target.value })} className="min-h-24 w-full rounded-xl border border-line bg-card px-3 py-2" />
+            <textarea defaultValue={d.notes} onBlur={(e) => e.target.value !== d.notes && patch({ notes: e.target.value })} className="min-h-24 w-full rounded-2xl bg-fill px-4 py-2" />
           </label>
         </div>
       </div>

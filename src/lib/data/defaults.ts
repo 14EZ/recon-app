@@ -10,16 +10,16 @@ export const DEFAULT_SETTINGS: Settings = {
   id: "settings",
   companyName: "My Workspace",
   statuses: [
-    { name: "Estimating", color: "#8a8478", active: false },
-    { name: "Approved", color: "#5b7fa6", active: false },
-    { name: "Scheduled", color: "#6f6aa8", active: true },
-    { name: "In Progress", color: "#3f7d5c", active: true },
-    { name: "On Hold", color: "#a07a3a", active: false },
-    { name: "Awaiting Materials", color: "#b5803a", active: true },
-    { name: "Awaiting Inspection", color: "#8a5ea8", active: true },
-    { name: "Punch List", color: "#2f7a86", active: true },
-    { name: "Completed", color: "#4c6b3c", active: false },
-    { name: "Archived", color: "#9a958c", active: false },
+    { name: "Estimating", color: "#66635D", active: false },
+    { name: "Approved", color: "#4A4842", active: false },
+    { name: "Scheduled", color: "#4E3A9C", active: true },
+    { name: "In Progress", color: "#0B0B0C", active: true },
+    { name: "On Hold", color: "#B93A0E", active: false },
+    { name: "Awaiting Materials", color: "#7A4F00", active: true },
+    { name: "Awaiting Inspection", color: "#4E3A9C", active: true },
+    { name: "Punch List", color: "#FF5A1F", active: true },
+    { name: "Completed", color: "#4A4842", active: false },
+    { name: "Archived", color: "#8A8478", active: false },
   ],
   phaseLibrary: DEFAULT_PHASES,
   templates: [
@@ -43,4 +43,10 @@ export const DEFAULT_SETTINGS: Settings = {
   docCategories: ["Contract", "Permit", "Inspection record", "Drawing", "Product specification", "Warranty", "Customer correspondence", "Other"],
   contactTrades: ["General", "Plumbing", "Electrical", "HVAC", "Drywall", "Tile", "Flooring", "Painting", "Cabinetry", "Roofing", "Supplier", "Inspector"],
   seeded: false,
+};
+
+/** Status colours used before the recon redesign; swapped for the new palette if never customised. */
+export const LEGACY_STATUS_COLORS: Record<string, string> = {
+  Estimating: "#8a8478", Approved: "#5b7fa6", Scheduled: "#6f6aa8", "In Progress": "#3f7d5c", "On Hold": "#a07a3a",
+  "Awaiting Materials": "#b5803a", "Awaiting Inspection": "#8a5ea8", "Punch List": "#2f7a86", Completed: "#4c6b3c", Archived: "#9a958c",
 };

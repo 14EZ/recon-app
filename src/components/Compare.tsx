@@ -14,7 +14,7 @@ export function CompareSlider({ before, after }: { before: Photo; after: Photo }
     setPos(Math.min(100, Math.max(0, ((clientX - r.left) / r.width) * 100)));
   };
   return (
-    <div ref={box} className="relative aspect-[4/3] w-full touch-none select-none overflow-hidden rounded-2xl bg-hover"
+    <div ref={box} className="relative aspect-[4/3] w-full touch-none select-none overflow-hidden rounded-[22px] bg-fill"
       onPointerDown={(e) => { (e.target as Element).setPointerCapture(e.pointerId); move(e.clientX); }}
       onPointerMove={(e) => e.buttons && move(e.clientX)}>
       {/* eslint-disable-next-line @next/next/no-img-element */}

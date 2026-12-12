@@ -1,26 +1,27 @@
 "use client";
-import { Plus, Search } from "lucide-react";
+import { Plus, SlidersHorizontal } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ProjectCard } from "@/components/bits";
-import { Button, Chip, Empty, Input, Loading, PageHeader, Select } from "@/components/ui";
+import { Button, Card, Empty, Loading, PageHeader, RoundButton, SearchField, Segmented, Select, cn } from "@/components/ui";
 import { useUI } from "@/components/ui-context";
 import { isCompleted, missingUpdates, projectMatches } from "@/lib/derive";
-import { useSettings, useTable } from "@/lib/hooks";
+import { useRows, useSettings, useTable } from "@/lib/hooks";
 
 type View = "open" | "starred" | "completed" | "archived" | "all";
+const SORTS: Record<string, string> = { name: "name", updated: "last update", progress: "progress", due: "est. completion" };
 
 export default function ProjectsPage() {
   const ui = useUI();
   const settings = useSettings();
   const projects = useTable("projects");
-  const customersRaw = useTable("customers");
-  const customers = useMemo(() => customersRaw ?? [], [customersRaw]);
-  const photos = useTable("photos") ?? [];
-  const logs = useTable("logs") ?? [];
+  const customers = useRows("customers");
+  const photos = useRows("photos");
+  const logs = useRows("logs");
   const [q, setQ] = useState("");
   const [view, setView] = useState<View>("open");
   const [status, setStatus] = useState("");
   const [sort, setSort] = useState("name");
+  const [filters, setFilters] = useState(false);
 
   const list = useMemo(() => {
     if (!projects) return [];
@@ -41,38 +42,37 @@ export default function ProjectsPage() {
 
   if (!projects) return <Loading />;
   const missing = new Set(missingUpdates(projects, logs, settings).map((p) => p.id));
+  const count = projects.filter((p) => !p.archived).length;
+  const filtered = !!status || sort !== "name";
 
   return (
     <div>
-      <PageHeader title="Projects" subtitle={`${projects.filter((p) => !p.archived).length} jobs`}
-        actions={<Button variant="primary" onClick={() => ui.openProjectForm()}><Plus size={18} /> New project</Button>} />
-      <div className="mb-3 flex flex-col gap-2 md:flex-row">
-        <div className="relative flex-1">
-          <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, customer, address…" className="pl-10" />
-        </div>
-        <div className="flex gap-2">
-          <Select value={status} onChange={(e) => setStatus(e.target.value)} className="md:w-48" aria-label="Status filter">
+      <PageHeader eyebrow={`${count} job${count === 1 ? "" : "s"}`} title="Projects"
+        actions={<Button variant="primary" onClick={() => ui.openProjectForm()}><Plus size={18} /> New</Button>} />
+      <div className="mb-2.5 flex gap-2">
+        <SearchField value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, customer, address" aria-label="Search projects" className="flex-1" />
+        <RoundButton label="Filter and sort" onClick={() => setFilters(!filters)} className={cn("h-12 w-12", (filters || filtered) && "bg-ink text-bg")}><SlidersHorizontal size={18} /></RoundButton>
+      </div>
+      {filters && (
+        <Card className="mb-2.5 grid grid-cols-1 gap-2 p-3 sm:grid-cols-2">
+          <Select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status filter">
             <option value="">All statuses</option>
             {settings.statuses.map((s) => <option key={s.name}>{s.name}</option>)}
           </Select>
-          <Select value={sort} onChange={(e) => setSort(e.target.value)} className="md:w-44" aria-label="Sort">
-            <option value="name">Sort: Name</option><option value="updated">Sort: Last update</option>
-            <option value="progress">Sort: Progress</option><option value="due">Sort: Est. completion</option>
+          <Select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
+            {Object.entries(SORTS).map(([k, v]) => <option key={k} value={k}>Sort by {v}</option>)}
           </Select>
-        </div>
-      </div>
-      <div className="no-scrollbar -mx-4 mb-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
-        {(["open", "starred", "completed", "archived", "all"] as View[]).map((v) => (
-          <Chip key={v} active={view === v} onClick={() => setView(v)}>{{ open: "Open", starred: "Starred", completed: "Completed", archived: "Archived", all: "All" }[v]}</Chip>
-        ))}
-      </div>
+        </Card>
+      )}
+      <Segmented className="mb-2.5" value={view} onChange={setView}
+        options={[{ key: "open", label: "Open" }, { key: "starred", label: "Starred" }, { key: "completed", label: "Done" }, { key: "archived", label: "Archived" }, { key: "all", label: "All" }]} />
+      <p className="mb-2.5 px-1 text-[13px] text-muted">{status || "All statuses"} · Sorted by {SORTS[sort]}</p>
       {list.length ? (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 md:gap-3">
           {list.map((p) => <ProjectCard key={p.id} project={p} cover={photos.find((x) => x.id === p.coverPhotoId)} missing={missing.has(p.id)} />)}
         </div>
       ) : (
-        <Empty title={q ? "No matching projects" : "No projects"} action={<Button variant="primary" onClick={() => ui.openProjectForm()}>New project</Button>}>
+        <Empty title={q ? "No matching projects" : "No projects"} action={<Button variant="primary" onClick={() => ui.openProjectForm()}><Plus size={17} /> New project</Button>}>
           {q ? "Try a different name, customer or address." : "Create a job to start tracking daily updates, photos and tasks."}
         </Empty>
       )}

@@ -6,16 +6,19 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { seedIfNeeded } from "@/lib/data/seed";
+import { migrateStatusColors, seedIfNeeded } from "@/lib/data/seed";
 import { cloud } from "@/lib/data";
-import { SetNewPassword, SignIn, Splash, SyncError, signOut } from "./Auth";
+import { SetNewPassword, SignIn, SyncError, signOut } from "./Auth";
 import { SyncBadge } from "./SyncBadge";
 import type { DocFile, ID, ScheduleEvent, Task } from "@/lib/types";
 import { ContactFormSheet, DocUploadSheet, EventFormSheet } from "./forms2";
 import { CustomerFormSheet, PhotoUploadSheet, ProjectFormSheet, QuickUpdateSheet, TaskFormSheet } from "./forms";
 import { QuickAddSheet, SearchSheet } from "./overlays";
 import { ReminderEngine } from "./ReminderEngine";
-import { cn } from "./ui";
+import { Button, RoundButton, cn, roundLink } from "./ui";
+import { useRows, useSettings } from "@/lib/hooks";
+import { today } from "@/lib/dates";
+import { isDueToday, isOverdue, missingUpdates } from "@/lib/derive";
 import { UICtx, type UIActions } from "./ui-context";
 
 type NavItem = { href: string; label: string; icon: typeof LayoutGrid };
@@ -47,41 +50,83 @@ const NAV: { section: string; items: NavItem[] }[] = [
   ] },
 ];
 
+/** Desktop follows the web design: one "Settings" entry (its page links to company settings, notifications, data). */
+const NAV_DESKTOP = [
+  ...NAV.filter((g) => g.section !== "Settings"),
+  { section: "Settings", items: [{ href: "/settings", label: "Settings", icon: Settings }] },
+];
+
 const isActiveHref = (path: string, href: string) => {
   if (href === "/") return path === "/";
   if (href === "/projects") return path.startsWith("/project");
   if (href === "/logs") return path.startsWith("/log");
   if (href === "/customers") return path.startsWith("/customer");
+  if (href === "/settings") return path.startsWith("/settings") || path.startsWith("/notifications");
   return path === href;
 };
 
-function Sidebar({ collapsed, onNavigate, onToggle, mobile }: { collapsed: boolean; onNavigate?: () => void; onToggle?: () => void; mobile?: boolean }) {
+/** Badge counts shown next to menu items. */
+function useNavCounts() {
+  const settings = useSettings();
+  const tasks = useRows("tasks"), projects = useRows("projects"), logs = useRows("logs"), events = useRows("events");
+  return useMemo(() => {
+    const t = today();
+    return {
+      "/my-stuff": tasks.filter((x) => isOverdue(x) || isDueToday(x)).length,
+      "/logs": missingUpdates(projects, logs, settings).length,
+      "/schedule": events.filter((e) => e.date === t && !e.done).length,
+    } as Record<string, number>;
+  }, [tasks, projects, logs, events, settings]);
+}
+
+function Sidebar({ collapsed, onNavigate, onToggle, dark }: { collapsed: boolean; onNavigate?: () => void; onToggle?: () => void; dark?: boolean }) {
   const path = usePathname();
+  const counts = useNavCounts();
+  const item = (active: boolean) => cn(
+    "flex items-center gap-3.5 rounded-2xl px-3.5 text-[15px] font-medium transition",
+    dark ? "h-11" : "h-[38px]",
+    collapsed && "justify-center px-0",
+    dark ? (active ? "bg-signal text-ink font-semibold" : "text-bg/90 hover:bg-white/10")
+      : (active ? "bg-ink text-bg font-semibold" : "text-ink hover:bg-fill"),
+  );
   return (
     <nav className="flex h-full flex-col" aria-label="Main">
-      <div className={cn("flex items-center gap-3 border-b border-line", collapsed ? "justify-center px-2 py-5" : "px-6 py-6")}>
+      <div className={cn("flex items-center gap-2", collapsed ? "flex-col justify-center px-2 py-5" : dark ? "px-5 pb-4 pt-6" : "px-5 pb-3 pt-5")}>
         <Link href="/" onClick={onNavigate} aria-label="recon — Dashboard" className="min-w-0 flex-1">
           {collapsed
             // eslint-disable-next-line @next/next/no-img-element
             ? <img src="/brand/symbol.svg" alt="recon" width={27} height={30} className="mx-auto h-[30px] w-auto" />
             // eslint-disable-next-line @next/next/no-img-element
-            : <img src="/brand/wordmark.svg" alt="recon" width={130} height={30} className="h-[30px] w-auto" />}
+            : <img src={dark ? "/brand/wordmark-bone.svg" : "/brand/wordmark.svg"} alt="recon" width={122} height={28} className="h-7 w-auto" />}
         </Link>
-        {mobile && <button type="button" aria-label="Close menu" onClick={onNavigate} className="rounded-xl p-2 hover:bg-hover"><X size={20} /></button>}
+        {dark && <button type="button" aria-label="Close menu" onClick={onNavigate} className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-bg"><X size={20} /></button>}
+        {onToggle && (
+          <button type="button" onClick={onToggle} aria-label={collapsed ? "Expand menu" : "Collapse menu"} title={collapsed ? "Expand menu" : "Collapse menu"}
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted hover:bg-fill hover:text-ink">
+            {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+          </button>
+        )}
       </div>
-      <div className="no-scrollbar flex-1 overflow-y-auto px-3 py-3">
-        {NAV.map((g) => (
-          <div key={g.section} className="mb-3">
-            {!collapsed && <p className="px-3 pb-1 pt-2 text-[13px] font-semibold text-muted">{g.section}</p>}
-            {collapsed && <div className="mx-3 my-2 border-t border-line" />}
+      <div className="no-scrollbar flex-1 overflow-y-auto px-3 pb-3">
+        {(dark ? NAV : NAV_DESKTOP).map((g) => (
+          <div key={g.section} className="mb-2">
+            {g.section !== "Home" && (collapsed
+              ? <div className={cn("mx-3 my-3 border-t", dark ? "border-white/10" : "border-line")} />
+              : <p className={cn("px-3.5 pb-1 text-[11px] font-semibold uppercase tracking-[0.12em]", dark ? "pt-3 text-bg/50" : "pt-2.5 text-muted")}>{g.section}</p>)}
             {g.items.map((it) => {
-              const active = isActiveHref(path, it.href);
+              const active = dark && it.href === "/settings" ? path === "/settings" : isActiveHref(path, it.href);
+              const n = counts[it.href] ?? 0;
               return (
-                <Link key={it.href} href={it.href} onClick={onNavigate} title={collapsed ? it.label : undefined}
-                  className={cn("flex h-11 items-center gap-3 rounded-xl px-3 text-[16px] font-semibold transition",
-                    collapsed && "justify-center px-0", active ? "bg-hover text-ink" : "text-ink-2 hover:bg-hover/60")}>
-                  <it.icon size={21} strokeWidth={1.8} className="shrink-0" />
-                  {!collapsed && <span className="truncate">{it.label}</span>}
+                <Link key={it.href} href={it.href} onClick={onNavigate} title={collapsed ? it.label : undefined} aria-label={it.label}
+                  aria-current={active ? "page" : undefined} aria-describedby={n ? `nav-count-${it.href.slice(1)}` : undefined} className={cn(item(active), "relative")}>
+                  <it.icon size={19} strokeWidth={1.8} className="shrink-0" />
+                  {!collapsed && <span className="flex-1 truncate">{it.label}</span>}
+                  {!collapsed && n > 0 && (
+                    <span id={`nav-count-${it.href.slice(1)}`} aria-label={`${n} need attention`} className={cn("inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold",
+                      it.href === "/logs" ? (active && dark ? "bg-ink text-bg" : "bg-signal text-ink")
+                        : dark ? (active ? "bg-ink text-bg" : "bg-bg text-ink") : (active ? "bg-bg text-ink" : "text-signal"))}>{n}</span>
+                  )}
+                  {collapsed && n > 0 && <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-signal" />}
                 </Link>
               );
             })}
@@ -89,21 +134,35 @@ function Sidebar({ collapsed, onNavigate, onToggle, mobile }: { collapsed: boole
         ))}
       </div>
       {cloud && (
-        <div className="px-3 pb-2">
-          <button type="button" onClick={() => signOut()} title={collapsed ? "Sign Out" : undefined}
-            className={cn("flex h-11 w-full items-center gap-3 rounded-xl px-3 text-[16px] font-semibold text-ink-2 hover:bg-hover/60", collapsed && "justify-center px-0")}>
-            <LogOut size={21} strokeWidth={1.8} className="shrink-0" />{!collapsed && "Sign Out"}
-          </button>
-        </div>
-      )}
-      {onToggle && (
-        <div className="border-t border-line p-3">
-          <button type="button" onClick={onToggle} className={cn("flex h-10 w-full items-center gap-3 rounded-xl px-3 text-sm font-semibold text-muted hover:bg-hover", collapsed && "justify-center px-0")} aria-label={collapsed ? "Expand menu" : "Collapse menu"}>
-            {collapsed ? <PanelLeftOpen size={19} /> : <><PanelLeftClose size={19} /> Collapse</>}
-          </button>
+        <div className={cn("mx-3 border-t pb-3 pt-2", dark ? "border-white/10" : "border-line")}>
+          {cloud && (
+            <button type="button" onClick={() => signOut()} title={collapsed ? "Sign out" : undefined} className={cn(item(false), "w-full")}>
+              <LogOut size={19} strokeWidth={1.8} className="shrink-0" />{!collapsed && "Sign out"}
+            </button>
+          )}
         </div>
       )}
     </nav>
+  );
+}
+
+/** Full-screen loading: the raised half-o drops into the wordmark. Logo only (no text), on every screen size. */
+export function LoadingScreen({ label = "Loading recon" }: { label?: string }) {
+  return (
+    <div role="status" aria-label={label} className="fixed inset-0 z-[100] flex items-center justify-center bg-ink">
+      <svg viewBox="0 -18 508 118" className="w-[min(62vw,340px)] overflow-visible" aria-hidden>
+        <g fill="#F5F3EE">
+          <path d="M0,0H26V6.97A52,52 0 0 1 52,0H64V26H52A26,26 0 0 0 26,52V100H0Z" />
+          <path d="M178,50A50,50 0 1 0 163.36,85.36L144.97,66.97A24,24 0 1 1 152,50Z" />
+          <path d="M100,41H177.2A50,50 0 0 1 177.2,59H100Z" />
+          <path d="M280.3,17.86A50,50 0 1 0 280.3,82.14L260.39,65.43A24,24 0 1 1 260.39,34.57Z" />
+          <path d="M341,0A50,50 0 0 0 341,100V76A24,24 0 0 1 341,24Z" />
+          <path d="M408,0H434V6.14A50,50 0 0 1 508,50V100H482V50A24,24 0 0 0 434,50V100H408Z" />
+        </g>
+        <path className="recon-drop" fill="#FF5A1F" d="M347,-18A50,50 0 0 1 347,82V56A24,24 0 0 0 347,8Z" />
+      </svg>
+      <span className="sr-only">{label}</span>
+    </div>
   );
 }
 
@@ -156,6 +215,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       try {
         if (cloud) await cloud.sync.start();
         await seedIfNeeded();
+        await migrateStatusColors().catch(() => {});
         if (alive) setReady(true);
       } catch (e) {
         if (alive) setBootErr((e as Error).message);
@@ -173,6 +233,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", h);
   }, []);
 
+  const navCountsForDot = useRows("events");
+  const navDot = navCountsForDot.some((e) => e.remind && !e.done && e.date === today());
   const toggle = () => setCollapsed((c) => { try { localStorage.setItem("sidebar-collapsed", c ? "0" : "1"); } catch {} return !c; });
   const toast = useCallback((m: string) => { setToastMsg(m); setTimeout(() => setToastMsg(""), 2500); }, []);
 
@@ -197,58 +259,61 @@ export function AppShell({ children }: { children: ReactNode }) {
     toast,
   }), [toast]);
 
-  if (auth === "checking") return <Splash />;
+  if (auth === "checking") return <LoadingScreen />;
   if (auth === "out") return <SignIn />;
   if (auth === "recovery") return <SetNewPassword onDone={() => setAuth("in")} />;
   if (bootErr) return <SyncError message={bootErr} onRetry={() => { cloud?.sync.stop(); setBootKey((k) => k + 1); }} onSignOut={() => signOut()} />;
-  if (!ready) return <Splash text={cloud ? "Syncing your data…" : "Loading…"} />;
+  if (!ready) return <LoadingScreen label={cloud ? "Syncing your data" : "Loading recon"} />;
 
   return (
     <UICtx.Provider value={ui}>
-      <div className="min-h-dvh md:flex">
-        <aside className={cn("sticky top-0 hidden h-dvh shrink-0 border-r border-line bg-sidebar transition-[width] md:block", collapsed ? "w-[76px]" : "w-[272px]")}>
+      <div className="min-h-dvh md:flex md:gap-6 md:p-4">
+        <aside className={cn("sticky top-4 hidden h-[calc(100dvh-2rem)] shrink-0 rounded-[28px] bg-sidebar transition-[width] md:block", collapsed ? "w-[76px]" : "w-[232px]")}>
           <Sidebar collapsed={collapsed} onToggle={toggle} />
         </aside>
 
         {drawer && (
           <div className="fixed inset-0 z-40 md:hidden">
             <div className="absolute inset-0 bg-ink/40" onClick={() => setDrawer(false)} />
-            <aside className="absolute inset-y-0 left-0 w-[86%] max-w-[320px] rounded-r-3xl bg-sidebar shadow-xl">
-              <Sidebar collapsed={false} mobile onNavigate={() => setDrawer(false)} />
+            <aside className="absolute inset-y-0 left-0 w-full max-w-[400px] bg-ink pt-[env(safe-area-inset-top)] shadow-2xl">
+              <Sidebar collapsed={false} dark onNavigate={() => setDrawer(false)} />
             </aside>
           </div>
         )}
 
         <div className="min-w-0 flex-1">
-          <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-bg/90 px-2 backdrop-blur md:hidden">
-            <button type="button" aria-label="Open menu" onClick={() => setDrawer(true)} className="rounded-xl p-2.5 hover:bg-hover"><Menu size={22} /></button>
+          <header className="sticky top-0 z-30 flex items-center gap-3 bg-bg/85 px-4 pb-2 pt-[max(12px,env(safe-area-inset-top))] backdrop-blur md:hidden">
+            <RoundButton label="Open menu" onClick={() => setDrawer(true)}><Menu size={20} /></RoundButton>
             <Link href="/" aria-label="recon — Dashboard" className="flex-1">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/brand/wordmark.svg" alt="recon" width={95} height={22} className="h-[22px] w-auto" />
+              <img src="/brand/wordmark.svg" alt="recon" width={96} height={22} className="h-[22px] w-auto" />
             </Link>
             <SyncBadge />
           </header>
-          <header className="sticky top-0 z-30 hidden h-16 items-center justify-end gap-2 border-b border-line bg-bg/90 px-6 backdrop-blur md:flex">
-            <SyncBadge />
-            <button type="button" onClick={() => setSearch(true)} className="flex h-10 w-72 items-center gap-2 rounded-xl border border-line bg-card px-3 text-sm text-muted hover:border-line-strong">
-              <Search size={16} /> Search jobs, customers, notes… <kbd className="ml-auto rounded border border-line px-1.5 text-xs">/</kbd>
+          <header className="sticky top-4 z-30 mb-2 hidden items-center gap-3 md:flex">
+            <button type="button" onClick={() => setSearch(true)} className="flex h-11 w-full max-w-[480px] items-center gap-2.5 rounded-full bg-card px-4 text-[14px] text-muted hover:text-ink">
+              <Search size={17} /> Search projects, customers, contacts <kbd className="ml-auto rounded-md bg-fill px-1.5 py-0.5 text-[11px] font-semibold text-ink-2">⌘K</kbd>
             </button>
-            <button type="button" onClick={() => ui.openQuickUpdate()} className="flex h-10 items-center gap-2 rounded-xl border border-line bg-card px-3 text-sm font-semibold hover:bg-hover"><ClipboardList size={16} /> Update</button>
-            <button type="button" onClick={() => ui.pickPhotos()} className="flex h-10 items-center gap-2 rounded-xl border border-line bg-card px-3 text-sm font-semibold hover:bg-hover"><Camera size={16} /> Photo</button>
-            <button type="button" onClick={() => setQuickAdd(true)} className="flex h-10 items-center gap-2 rounded-xl bg-ink px-4 text-sm font-semibold text-white hover:bg-ink-2"><Plus size={16} /> Quick add</button>
+            <div className="ml-auto flex items-center gap-2">
+              <SyncBadge />
+              <Link href="/notifications" aria-label="Notifications" className={cn(roundLink("card"), "relative")}>
+                <Bell size={18} />{navDot && <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-signal ring-2 ring-card" />}
+              </Link>
+              <Button variant="primary" onClick={() => ui.openProjectForm()}><Plus size={17} /> New project</Button>
+            </div>
           </header>
-          <main className="mx-auto w-full max-w-6xl px-4 pb-32 pt-5 md:px-8 md:pb-12 md:pt-7">
+          <main className="mx-auto w-full max-w-[1180px] px-4 pb-36 pt-3 md:px-1 md:pb-12 md:pt-6">
             {children}
           </main>
         </div>
       </div>
 
-      {/* Floating mobile action bar */}
-      <div className="pb-safe pointer-events-none fixed inset-x-0 bottom-3 z-30 flex justify-center md:hidden">
-        <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-line bg-card/95 p-1.5 shadow-lg backdrop-blur">
-          <button type="button" onClick={() => setSearch(true)} aria-label="Search" className="flex h-12 w-14 flex-col items-center justify-center rounded-full text-ink-2 hover:bg-hover"><Search size={21} /><span className="text-[10px] font-semibold">Search</span></button>
-          <button type="button" onClick={() => ui.pickPhotos({ camera: true })} aria-label="Camera" className="mx-1 flex h-14 w-14 items-center justify-center rounded-full bg-ink text-white shadow-md active:scale-95"><Camera size={24} /></button>
-          <button type="button" onClick={() => setQuickAdd(true)} aria-label="Quick add" className="flex h-12 w-14 flex-col items-center justify-center rounded-full text-ink-2 hover:bg-hover"><Plus size={21} /><span className="text-[10px] font-semibold">Add</span></button>
+      {/* Floating dock: Search · Camera (the one Signal action) · Add */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-[max(16px,env(safe-area-inset-bottom))] z-30 flex justify-center md:hidden">
+        <div className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-ink p-1.5 shadow-[0_10px_30px_rgba(11,11,12,.25)]">
+          <button type="button" onClick={() => setSearch(true)} aria-label="Search" className="flex h-14 w-[68px] flex-col items-center justify-center gap-[3px] rounded-full text-[11px] font-medium text-bg"><Search size={21} strokeWidth={1.8} />Search</button>
+          <button type="button" onClick={() => ui.pickPhotos({ camera: true })} aria-label="Camera" className="flex h-14 w-[76px] items-center justify-center rounded-full bg-signal text-ink active:scale-95"><Camera size={23} strokeWidth={1.9} /></button>
+          <button type="button" onClick={() => setQuickAdd(true)} aria-label="Quick add" className="flex h-14 w-[68px] flex-col items-center justify-center gap-[3px] rounded-full text-[11px] font-medium text-bg"><Plus size={21} strokeWidth={1.8} />Add</button>
         </div>
       </div>
 
@@ -269,8 +334,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       <DocUploadSheet open={doc.open} initial={doc.init} onClose={() => setDoc({ open: false })} />
 
       {toastMsg && (
-        <div role="status" className="fixed inset-x-0 bottom-24 z-[70] flex justify-center md:bottom-8">
-          <div className="rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-white shadow-lg">{toastMsg}</div>
+        <div role="status" className="fixed inset-x-0 bottom-28 z-[70] flex justify-center md:bottom-8">
+          <div className="rounded-full bg-ink px-5 py-3 text-[14px] font-semibold text-bg shadow-lg">{toastMsg}</div>
         </div>
       )}
     </UICtx.Provider>

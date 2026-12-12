@@ -48,7 +48,7 @@ export function DictateButton({ onText, className }: { onText: (t: string) => vo
       onClick={toggle}
       aria-label={on ? "Stop dictation" : "Dictate"}
       title={on ? "Stop dictation" : "Dictate"}
-      className={cn("inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold", on ? "bg-danger text-white" : "text-ink-2 hover:bg-hover", className)}
+      className={cn("inline-flex h-8 items-center gap-1 rounded-full px-3 text-xs font-semibold", on ? "bg-danger text-white" : "bg-fill text-ink-2 hover:bg-hover", className)}
     >
       {on ? <MicOff size={15} /> : <Mic size={15} />}{on ? "Stop" : "Dictate"}
     </button>

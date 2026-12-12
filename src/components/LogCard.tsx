@@ -15,7 +15,7 @@ export function LogCard({ log, project, photos }: { log: DailyLog; project?: Pro
   const ph = photos.filter((p) => p.logId === log.id || log.photoIds.includes(p.id));
   const filled = FIELDS.filter(([k]) => String(log[k] ?? "").trim());
   return (
-    <Link href={`/log?id=${log.id}`} className="block rounded-2xl border border-line bg-card p-4 hover:border-line-strong">
+    <Link href={`/log?id=${log.id}`} className="block rounded-[22px] bg-card p-4 transition hover:shadow-[0_2px_12px_rgba(11,11,12,.06)] md:rounded-[28px]">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <span className="font-bold">{fmtDateTime(log.at)}</span>
         {log.draft && <Badge color="#b5803a">Draft</Badge>}
@@ -36,7 +36,7 @@ export function LogCard({ log, project, photos }: { log: DailyLog; project?: Pro
       {ph.length > 0 && (
         <div className="mt-3 flex gap-1.5">
           {ph.slice(0, 5).map((p) => <Thumb key={p.id} photo={p} className="h-14 w-14 rounded-lg" />)}
-          {ph.length > 5 && <span className="flex h-14 w-14 items-center justify-center rounded-lg bg-hover text-sm font-semibold">+{ph.length - 5}</span>}
+          {ph.length > 5 && <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-fill text-sm font-semibold">+{ph.length - 5}</span>}
         </div>
       )}
     </Link>

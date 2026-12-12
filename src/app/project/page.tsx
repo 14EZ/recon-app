@@ -83,15 +83,15 @@ function ProjectWorkspace() {
           <div className="min-w-0 flex-1">
             <div className="flex items-start gap-2">
               <h1 className="flex-1 text-[22px] font-bold leading-tight md:text-2xl">{project.name}</h1>
-              <button type="button" aria-label={project.starred ? "Unstar" : "Star"} onClick={() => updateProject(project.id, { starred: !project.starred })} className="rounded-xl p-2 hover:bg-hover">
-                <Star size={20} className={cn(project.starred ? "fill-warn text-warn" : "text-muted")} />
+              <button type="button" aria-label={project.starred ? "Unstar" : "Star"} onClick={() => updateProject(project.id, { starred: !project.starred })} className="rounded-full p-2 hover:bg-fill">
+                <Star size={20} className={cn(project.starred ? "fill-signal text-signal" : "text-muted")} />
               </button>
               <div className="relative">
-                <button type="button" aria-label="More actions" onClick={() => setMenu(!menu)} className="rounded-xl p-2 hover:bg-hover"><Ellipsis size={20} /></button>
+                <button type="button" aria-label="More actions" onClick={() => setMenu(!menu)} className="rounded-full p-2 hover:bg-fill"><Ellipsis size={20} /></button>
                 {menu && (
                   <>
                     <div className="fixed inset-0 z-10" onClick={() => setMenu(false)} />
-                    <div className="absolute right-0 z-20 mt-1 w-48 overflow-hidden rounded-xl border border-line bg-card py-1 shadow-lg">
+                    <div className="absolute right-0 z-20 mt-1 w-52 overflow-hidden rounded-2xl bg-card py-1.5 shadow-[0_12px_40px_rgba(11,11,12,.16)]">
                       <MenuItem icon={Pencil} onClick={() => act(async () => ui.openProjectForm(project.id))}>Edit details</MenuItem>
                       <MenuItem icon={Copy} onClick={() => act(async () => { const c = await duplicateProject(project.id); if (c) router.push(`/project?id=${c.id}`); })}>Duplicate</MenuItem>
                       <MenuItem icon={project.archived ? ArchiveRestore : Archive} onClick={() => act(() => updateProject(project.id, { archived: !project.archived, ...(project.archived ? {} : { status: "Archived" }) }))}>{project.archived ? "Unarchive" : "Archive"}</MenuItem>
@@ -128,9 +128,9 @@ function ProjectWorkspace() {
           <Button size="sm" onClick={() => ui.openTaskForm({ projectId: project.id })}><ListChecks size={16} /> Task</Button>
           <LinkButton size="sm" href={`/log?project=${project.id}`}><Plus size={16} /> Full log</LinkButton>
           <Button size="sm" onClick={() => ui.openEventForm({ projectId: project.id, location: project.address })}><Calendar size={16} /> Event</Button>
-          {hasPlace && <a href={googleDirections(project.address, project)} target="_blank" rel="noreferrer" className="inline-flex h-9 shrink-0 items-center gap-2 rounded-xl border border-line bg-card px-3 text-sm font-semibold hover:bg-hover"><Navigation size={16} /> Google Maps</a>}
-          {hasPlace && <a href={appleDirections(project.address, project)} target="_blank" rel="noreferrer" className="inline-flex h-9 shrink-0 items-center gap-2 rounded-xl border border-line bg-card px-3 text-sm font-semibold hover:bg-hover"><Navigation size={16} /> Apple Maps</a>}
-          {phone && <a href={`tel:${phone}`} className="inline-flex h-9 shrink-0 items-center gap-2 rounded-xl border border-line bg-card px-3 text-sm font-semibold hover:bg-hover"><Phone size={16} /> Call</a>}
+          {hasPlace && <a href={googleDirections(project.address, project)} target="_blank" rel="noreferrer" className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full bg-fill px-4 text-[13px] font-semibold hover:bg-hover"><Navigation size={16} /> Google Maps</a>}
+          {hasPlace && <a href={appleDirections(project.address, project)} target="_blank" rel="noreferrer" className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full bg-fill px-4 text-[13px] font-semibold hover:bg-hover"><Navigation size={16} /> Apple Maps</a>}
+          {phone && <a href={`tel:${phone}`} className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full bg-fill px-4 text-[13px] font-semibold hover:bg-hover"><Phone size={16} /> Call</a>}
         </div>
       </Card>
 
@@ -270,8 +270,8 @@ function ContactsCard({ projectId, linked, all, contactIds }: { projectId: strin
                 <span className="block truncate font-semibold">{c.company || c.name}</span>
                 <span className="block truncate text-xs text-muted">{[c.trade, c.company && c.name].filter(Boolean).join(" · ")}</span>
               </button>
-              {c.phone && <a href={`tel:${c.phone}`} aria-label={`Call ${c.name || c.company}`} className="rounded-lg p-2 hover:bg-hover"><Phone size={16} /></a>}
-              <button type="button" aria-label="Unlink" onClick={() => updateProject(projectId, { contactIds: contactIds.filter((x) => x !== c.id) }, true)} className="rounded-lg p-2 text-muted hover:bg-hover"><X size={16} /></button>
+              {c.phone && <a href={`tel:${c.phone}`} aria-label={`Call ${c.name || c.company}`} className="rounded-full p-2 hover:bg-hover"><Phone size={16} /></a>}
+              <button type="button" aria-label="Unlink" onClick={() => updateProject(projectId, { contactIds: contactIds.filter((x) => x !== c.id) }, true)} className="rounded-full p-2 text-muted hover:bg-hover"><X size={16} /></button>
             </li>
           ))}
         </ul>
@@ -293,7 +293,7 @@ function ProgressSlider({ id, value }: { id: string; value: number }) {
   return (
     <input type="range" min={0} max={100} step={5} value={v} aria-label="Progress"
       onChange={(e) => setV(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit}
-      className="h-6 w-full accent-[#3f7d5c]" />
+      className="h-6 w-full accent-[#0b0b0c]" />
   );
 }
 

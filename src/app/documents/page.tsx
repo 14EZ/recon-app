@@ -20,14 +20,14 @@ export default function DocumentsPage() {
     (!q || matches(q, d.name, d.category, d.notes, projects.find((p) => p.id === d.projectId)?.name)));
   return (
     <div>
-      <PageHeader title="Documents" subtitle="Contracts, permits, inspection records, drawings, specs, warranties"
+      <PageHeader eyebrow="Contracts, permits, drawings, warranties" title="Documents"
         actions={<Button variant="primary" onClick={() => ui.openDocUpload({ projectId: pid || undefined })}><Plus size={18} /> Add documents</Button>} />
       <div className="mb-3 flex flex-col gap-2 md:flex-row">
         <div className="relative flex-1">
           <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search file name, notes, project" className="pl-10" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search file name, notes, project" className="rounded-full! bg-card! pl-10" />
         </div>
-        <Select value={pid} onChange={(e) => setPid(e.target.value)} className="md:w-72" aria-label="Project">
+        <Select value={pid} onChange={(e) => setPid(e.target.value)} className="bg-card! md:w-72" aria-label="Project">
           <option value="">All projects</option>
           {projects.sort((a, b) => a.name.localeCompare(b.name)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </Select>

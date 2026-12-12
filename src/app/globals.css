@@ -1,26 +1,33 @@
 @import "tailwindcss";
 
 @theme {
-  --color-bg: #f4f2ee;
-  --color-sidebar: #f1efea;
-  --color-card: #ffffff;
-  --color-line: #e3e0d9;
-  --color-line-strong: #d3cfc6;
-  --color-ink: #26241f;
-  --color-ink-2: #4a463f;
-  --color-muted: #7a766d;
-  --color-hover: #e7e5df;
-  --color-accent: #3f7d5c;
-  --color-accent-soft: #e5efe8;
-  --color-warn: #b5803a;
-  --color-warn-soft: #f6ecdd;
-  --color-danger: #b04a3c;
-  --color-danger-soft: #f6e3df;
-  --color-info: #5b7fa6;
-  --color-info-soft: #e3eaf3;
-  --font-sans: "Lato", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --radius-xl: 14px;
-  --radius-2xl: 20px;
+  /* recon interface system: warm ground, white surfaces, ink for actions, one Signal accent. */
+  --color-bg: #f2f0eb;          /* Ground */
+  --color-sidebar: #ffffff;
+  --color-card: #ffffff;        /* Surface */
+  --color-fill: #f2f0eb;        /* quiet fill on white (secondary buttons, rows, inputs) */
+  --color-track: #e7e4dd;       /* segmented-control track */
+  --color-line: #ece9e3;        /* lines / progress track */
+  --color-line-strong: #c9c5bd;
+  --color-ink: #0b0b0c;
+  --color-ink-2: #4a4842;
+  --color-muted: #66635d;       /* secondary text */
+  --color-hover: #ece9e3;
+  --color-signal: #ff5a1f;      /* the one accent per view */
+  --color-signal-soft: #ffe8de;
+  --color-accent: #0b0b0c;      /* progress, completed checks */
+  --color-accent-soft: #f2f0eb;
+  --color-warn: #7a4f00;
+  --color-warn-soft: #f7ebd3;
+  --color-danger: #b93a0e;
+  --color-danger-soft: #ffe8de;
+  --color-info: #4e3a9c;
+  --color-info-soft: #ece8f8;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-grotesk), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --radius-xl: 16px;
+  --radius-2xl: 22px;
+  --radius-3xl: 28px;
 }
 
 html, body { background: var(--color-bg); color: var(--color-ink); }
@@ -28,10 +35,24 @@ html, body { background: var(--color-bg); color: var(--color-ink); }
 html, body { overscroll-behavior: none; overflow-x: hidden; max-width: 100%; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { touch-action: manipulation; } /* panning allowed everywhere; double-tap zoom off */
 img { -webkit-user-drag: none; }
-body { font-family: var(--font-sans); -webkit-tap-highlight-color: transparent; }
+body { font-family: var(--font-sans); font-size: 15px; line-height: 1.4; -webkit-tap-highlight-color: transparent; }
+.font-display { letter-spacing: -0.02em; }
+::placeholder { color: #7a776f; }
 * { -webkit-font-smoothing: antialiased; }
 input, textarea, select { font-size: 16px; } /* prevents iOS zoom */
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
 .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
 @media (max-width: 767px) { html { scroll-padding-bottom: 110px; scroll-padding-top: 64px; } }
+
+/* Loading screen: the logo's raised half-o drops into place. */
+@keyframes recon-drop {
+  0% { transform: translateY(-132px); opacity: 0 }
+  12% { opacity: 1 }
+  34% { transform: translateY(8px) }
+  44% { transform: translateY(-3px) }
+  52%, 84% { transform: translateY(0); opacity: 1 }
+  100% { transform: translateY(-132px); opacity: 0 }
+}
+.recon-drop { animation: recon-drop 2.4s cubic-bezier(.3,.7,.2,1) infinite; will-change: transform, opacity; }
+@media (prefers-reduced-motion: reduce) { .recon-drop { animation: none; } }

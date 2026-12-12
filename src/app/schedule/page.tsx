@@ -49,14 +49,14 @@ export default function SchedulePage() {
 
   return (
     <div>
-      <PageHeader title="Schedule"
-        subtitle={conflictCount ? <span className="inline-flex items-center gap-1 font-semibold text-warn"><TriangleAlert size={15} /> {conflictCount} overlapping events coming up</span> : "Work, visits, deliveries, inspections and meetings"}
+      <PageHeader eyebrow="Work, visits, deliveries, inspections" title="Schedule"
+        subtitle={conflictCount ? <span className="inline-flex items-center gap-1 font-semibold text-warn"><TriangleAlert size={15} /> {conflictCount} overlapping events coming up</span> : undefined}
         actions={<Button variant="primary" onClick={() => newAt(view === "day" ? cursor : t)}><Plus size={18} /> New event</Button>} />
 
       <div className="mb-3 flex flex-col gap-2 lg:flex-row lg:items-center">
-        <div className="flex rounded-xl border border-line bg-card p-1">
+        <div className="flex rounded-full bg-track p-1">
           {(["day", "week", "month", "timeline"] as View[]).map((v) => (
-            <button key={v} type="button" onClick={() => setView(v)} className={cn("h-9 flex-1 rounded-lg px-3 text-sm font-semibold capitalize", view === v ? "bg-ink text-white" : "text-ink-2 hover:bg-hover")}>{v === "timeline" ? "Timeline" : v}</button>
+            <button key={v} type="button" onClick={() => setView(v)} className={cn("h-[38px] flex-1 rounded-full px-3.5 text-[13px] capitalize", view === v ? "bg-card font-semibold text-ink shadow-[0_1px_2px_rgba(0,0,0,.06)]" : "text-ink-2 hover:text-ink")}>{v === "timeline" ? "Timeline" : v}</button>
           ))}
         </div>
         <div className="flex items-center gap-2">
@@ -65,7 +65,7 @@ export default function SchedulePage() {
           <Button size="sm" onClick={() => shift(1)} aria-label="Next"><ChevronRight size={16} /></Button>
           <Button size="sm" variant="ghost" onClick={() => setCursor(t)}>Today</Button>
         </div>
-        <Select value={pid} onChange={(e) => setPid(e.target.value)} className="lg:ml-auto lg:w-64" aria-label="Project">
+        <Select value={pid} onChange={(e) => setPid(e.target.value)} className="bg-card! lg:ml-auto lg:w-64" aria-label="Project">
           <option value="">All projects</option>
           {projects.filter((p) => !p.archived).sort((a, b) => a.name.localeCompare(b.name)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </Select>
@@ -93,7 +93,7 @@ type ViewProps = {
   events: ScheduleEvent[]; projects: Project[]; overlaps: Map<string, string[]>;
   drop: ReturnType<typeof useDrop>; onNew: (date: string, time?: string) => void;
 };
-const dropCls = "data-[over]:bg-accent-soft data-[over]:ring-2 data-[over]:ring-accent";
+const dropCls = "data-[over]:bg-signal-soft data-[over]:ring-2 data-[over]:ring-signal";
 
 function DayView({ day, events, projects, overlaps, drop, onNew }: ViewProps & { day: string }) {
   const items = events.filter((e) => e.date === day);
@@ -132,8 +132,8 @@ function WeekView({ start, events, projects, overlaps, drop, onNew }: ViewProps 
         return (
           <div key={d} {...drop(d)} className={cn("rounded-2xl border bg-card p-2 md:min-h-64", !items.length && "py-1 md:py-2", d === t ? "border-ink" : "border-line", dropCls)}>
             <div className={cn("flex items-center justify-between", items.length > 0 && "mb-2")}>
-              <p className={cn("text-sm font-bold", d === t && "text-accent")}>{label(d, { weekday: "short" })} <span className="font-semibold text-muted">{label(d, { month: "numeric", day: "numeric" })}</span></p>
-              <button type="button" onClick={() => onNew(d)} aria-label={`Add event on ${fmtDay(d)}`} className="rounded-lg p-1 text-muted hover:bg-hover hover:text-ink"><Plus size={15} /></button>
+              <p className={cn("text-sm font-bold", d === t && "text-signal")}>{label(d, { weekday: "short" })} <span className="font-semibold text-muted">{label(d, { month: "numeric", day: "numeric" })}</span></p>
+              <button type="button" onClick={() => onNew(d)} aria-label={`Add event on ${fmtDay(d)}`} className="rounded-full p-1 text-muted hover:bg-hover hover:text-ink"><Plus size={15} /></button>
             </div>
             <div className="space-y-1.5">{items.map((e) => <EventChip key={e.id} e={e} projects={projects} conflict={overlaps.has(e.id)} />)}</div>
           </div>
@@ -151,13 +151,13 @@ function MonthView({ month, events, projects, overlaps, drop, onDay }: ViewProps
   const lead = dow(first);
   const cells = Array.from({ length: Math.ceil((lead + daysIn) / 7) * 7 }, (_, i) => addDays(first, i - lead));
   return (
-    <div className="grid grid-cols-7 overflow-hidden rounded-2xl border border-line bg-line" style={{ gap: 1 }}>
-      {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => <div key={d} className="bg-card py-1.5 text-center text-xs font-bold text-muted">{d}</div>)}
+    <div className="grid grid-cols-7 overflow-hidden rounded-[22px] bg-line" style={{ gap: 1 }}>
+      {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => <div key={d} className="bg-card! py-1.5 text-center text-xs font-bold text-muted">{d}</div>)}
       {cells.map((d) => {
         const items = events.filter((e) => e.date === d);
         return (
           <div key={d} {...drop(d)} className={cn("min-h-20 bg-card p-1 md:min-h-28", !d.startsWith(month) && "opacity-40", dropCls)}>
-            <button type="button" onClick={() => onDay(d)} className={cn("mb-1 block w-full text-right text-xs font-semibold hover:underline", d === t && "text-accent")}>{Number(d.slice(8))}</button>
+            <button type="button" onClick={() => onDay(d)} className={cn("mb-1 block w-full text-right text-xs font-semibold hover:underline", d === t && "text-signal")}>{Number(d.slice(8))}</button>
             <div className="space-y-0.5">{items.slice(0, 3).map((e) => <EventChip key={e.id} e={e} projects={projects} conflict={overlaps.has(e.id)} compact />)}</div>
             {items.length > 3 && <button type="button" onClick={() => onDay(d)} className="text-[10px] font-semibold text-muted">+{items.length - 3} more</button>}
           </div>

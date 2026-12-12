@@ -100,11 +100,11 @@ export function EventFormSheet({ initial, open, onClose }: { initial?: Partial<S
           </Field>
         )}
         <label className="flex items-center gap-2 self-end pb-3 text-[15px] font-semibold">
-          <input type="checkbox" checked={e.remind} onChange={(ev) => set("remind", ev.target.checked)} className="h-5 w-5 accent-[#3f7d5c]" /> Remind me
+          <input type="checkbox" checked={e.remind} onChange={(ev) => set("remind", ev.target.checked)} className="h-5 w-5 accent-[#0b0b0c]" /> Remind me
         </label>
         {!isNew && (
           <label className="flex items-center gap-2 self-end pb-3 text-[15px] font-semibold">
-            <input type="checkbox" checked={e.done} onChange={(ev) => set("done", ev.target.checked)} className="h-5 w-5 accent-[#3f7d5c]" /> Done
+            <input type="checkbox" checked={e.done} onChange={(ev) => set("done", ev.target.checked)} className="h-5 w-5 accent-[#0b0b0c]" /> Done
           </label>
         )}
         <Field label="Notes" className="md:col-span-2"><Textarea value={e.notes} onChange={(ev) => set("notes", ev.target.value)} /></Field>
@@ -199,7 +199,7 @@ export function DocUploadSheet({ open, onClose, initial }: { open: boolean; onCl
               </li>
             ))}
           </ul>
-          <label className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong bg-card font-semibold text-ink-2 hover:bg-hover">
+          <label className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-fill font-semibold text-ink-2 hover:bg-hover">
             <FilePlus2 size={18} /> Choose files (PDF, images, spreadsheets…)
             <input type="file" multiple hidden onChange={(e) => setFiles([...files, ...Array.from(e.target.files ?? [])])} />
           </label>

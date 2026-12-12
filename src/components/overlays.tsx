@@ -58,7 +58,7 @@ export function SearchSheet({ open, onClose }: { open: boolean; onClose: () => v
       <ul>
         {results.map((r) => (
           <li key={r.key}>
-            <Link href={r.href} onClick={onClose} className="flex items-center gap-3 rounded-xl px-2 py-2.5 hover:bg-hover">
+            <Link href={r.href} onClick={onClose} className="flex items-center gap-3 rounded-2xl px-2 py-2.5 hover:bg-fill">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card text-ink-2"><r.icon size={16} /></span>
               <span className="min-w-0">
                 <span className="block truncate font-semibold">{r.title}</span>
@@ -89,8 +89,8 @@ export function QuickAddSheet({ open, onClose }: { open: boolean; onClose: () =>
       <div className="grid grid-cols-2 gap-3">
         {items.map((it) => (
           <button key={it.label} type="button" onClick={() => { onClose(); it.run(); }}
-            className="flex flex-col items-start gap-2 rounded-2xl border border-line bg-card p-4 text-left hover:border-line-strong">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-hover"><it.icon size={20} /></span>
+            className="flex flex-col items-start gap-2.5 rounded-[22px] bg-fill p-4 text-left hover:bg-hover">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-card"><it.icon size={20} /></span>
             <span><span className="block font-bold">{it.label}</span><span className="block text-sm text-muted">{it.sub}</span></span>
           </button>
         ))}
@@ -235,7 +235,7 @@ export function PhotoGrid({ photos, empty, projectId }: { photos: Photo[]; empty
   const sorted = useMemo(() => [...photos].sort((a, b) => (b.takenAt ?? b.uploadedAt).localeCompare(a.takenAt ?? a.uploadedAt)), [photos]);
   if (!sorted.length) {
     return (
-      <button type="button" onClick={() => ui.pickPhotos({ projectId })} className="flex w-full flex-col items-center gap-2 rounded-2xl border border-dashed border-line-strong px-6 py-10 text-muted hover:bg-hover">
+      <button type="button" onClick={() => ui.pickPhotos({ projectId })} className="flex w-full flex-col items-center gap-2 rounded-[22px] bg-card px-6 py-10 text-muted hover:bg-hover">
         <ImagePlus size={26} /><span className="font-semibold text-ink">{empty ?? "No photos yet"}</span><span className="text-sm">Tap to take or upload photos</span>
       </button>
     );
@@ -253,7 +253,7 @@ export function PhotoGrid({ photos, empty, projectId }: { photos: Photo[]; empty
 function GridItem({ photo, onClick }: { photo: Photo; onClick: () => void }) {
   const url = useFileUrl(photo.thumbId);
   return (
-    <button type="button" onClick={onClick} className="relative aspect-square overflow-hidden rounded-xl bg-hover">
+    <button type="button" onClick={onClick} className="relative aspect-square overflow-hidden rounded-2xl bg-fill">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {url && <img src={url} alt={photo.description || photo.category} className="h-full w-full object-cover" loading="lazy" />}
       <span className="absolute bottom-1 left-1 rounded-md bg-ink/60 px-1.5 py-0.5 text-[10px] font-semibold text-white">{photo.category}</span>

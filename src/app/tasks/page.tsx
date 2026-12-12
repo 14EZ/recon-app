@@ -41,21 +41,21 @@ export default function TasksPage() {
 
   return (
     <div>
-      <PageHeader title="Tasks" subtitle={overdueCount ? <span className="font-semibold text-danger">{overdueCount} overdue</span> : `${tasks.filter((t) => t.status !== "done").length} open`}
+      <PageHeader eyebrow="To-dos & punch items" title="Tasks" subtitle={overdueCount ? <span className="font-semibold text-danger">{overdueCount} overdue</span> : `${tasks.filter((t) => t.status !== "done").length} open`}
         actions={<Button variant="primary" onClick={() => ui.openTaskForm(pid && pid !== "none" ? { projectId: pid } : undefined)}><Plus size={18} /> New task</Button>} />
 
       <div className="mb-3 flex flex-col gap-2 md:flex-row">
         <div className="relative flex-1">
           <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search tasks" className="pl-10" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search tasks" className="rounded-full! bg-card! pl-10" />
         </div>
-        <Select value={pid} onChange={(e) => setPid(e.target.value)} className="md:w-64" aria-label="Project">
+        <Select value={pid} onChange={(e) => setPid(e.target.value)} className="bg-card! md:w-64" aria-label="Project">
           <option value="">All projects</option><option value="none">No project</option>
           {projects.filter((p) => !p.archived).sort((a, b) => a.name.localeCompare(b.name)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </Select>
-        <div className="flex rounded-xl border border-line bg-card p-1">
+        <div className="flex rounded-full bg-track p-1">
           {([["list", List, "List"], ["board", Columns3, "Board"], ["calendar", CalendarDays, "Calendar"]] as const).map(([k, Icon, label]) => (
-            <button key={k} type="button" onClick={() => setView(k)} className={cn("flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold", view === k ? "bg-ink text-white" : "text-ink-2 hover:bg-hover")}><Icon size={16} />{label}</button>
+            <button key={k} type="button" onClick={() => setView(k)} className={cn("flex h-[38px] flex-1 items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px]", view === k ? "bg-card font-semibold text-ink shadow-[0_1px_2px_rgba(0,0,0,.06)]" : "text-ink-2 hover:text-ink")}><Icon size={16} />{label}</button>
           ))}
         </div>
       </div>
@@ -90,11 +90,11 @@ function Board({ tasks }: { tasks: Task[] }) {
         const col = tasks.filter((t) => t.status === s.key);
         return (
           <div key={s.key} onDragOver={(e) => { e.preventDefault(); setOver(s.key); }} onDragLeave={() => setOver(null)} onDrop={(e) => drop(s.key, e.dataTransfer.getData("text/plain"))}
-            className={cn("w-[78vw] shrink-0 snap-start rounded-2xl border bg-sidebar p-2 sm:w-64", over === s.key ? "border-ink" : "border-line")}>
+            className={cn("w-[78vw] shrink-0 snap-start rounded-[22px] bg-track/70 p-2 sm:w-64", over === s.key && "ring-2 ring-ink")}>
             <p className="px-2 pb-2 pt-1 text-sm font-bold">{s.label} <span className="font-normal text-muted">{col.length}</span></p>
             <div className="space-y-2">
               {col.map((t) => (
-                <div key={t.id} draggable onDragStart={(e) => e.dataTransfer.setData("text/plain", t.id)} className="cursor-grab rounded-xl border border-line bg-card p-3 active:cursor-grabbing">
+                <div key={t.id} draggable onDragStart={(e) => e.dataTransfer.setData("text/plain", t.id)} className="cursor-grab rounded-2xl bg-card p-3 shadow-[0_1px_2px_rgba(0,0,0,.05)] active:cursor-grabbing">
                   <button type="button" onClick={() => ui.openTaskForm(t)} className="w-full text-left">
                     <p className="font-semibold leading-snug">{t.title}</p>
                     <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted">
@@ -135,13 +135,13 @@ function Calendar({ tasks }: { tasks: Task[] }) {
         <Button size="sm" onClick={() => shift(1)} aria-label="Next month"><ChevronRight size={16} /></Button>
         <Button size="sm" variant="ghost" onClick={() => setMonth(t.slice(0, 7))}>Today</Button>
       </div>
-      <div className="grid grid-cols-7 overflow-hidden rounded-2xl border border-line bg-line [&>*]:bg-card" style={{ gap: 1 }}>
+      <div className="grid grid-cols-7 overflow-hidden rounded-[22px] bg-line [&>*]:bg-card" style={{ gap: 1 }}>
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => <div key={d} className="py-1.5 text-center text-xs font-bold text-muted">{d}</div>)}
         {cells.map((d) => {
           const items = tasks.filter((x) => x.dueDate === d);
           return (
             <div key={d} className={cn("min-h-20 p-1 md:min-h-28", !d.startsWith(month) && "opacity-40")}>
-              <p className={cn("mb-1 text-right text-xs font-semibold", d === t && "text-accent")}>{Number(d.slice(8))}</p>
+              <p className={cn("mb-1 text-right text-xs font-semibold", d === t && "text-signal")}>{Number(d.slice(8))}</p>
               {items.slice(0, 3).map((x) => (
                 <button key={x.id} type="button" onClick={() => ui.openTaskForm(x)}
                   className={cn("mb-0.5 block w-full truncate rounded px-1 text-left text-[11px] font-semibold", x.status === "done" ? "bg-hover text-muted line-through" : isOverdue(x) ? "bg-danger-soft text-danger" : "bg-info-soft text-info")}>{x.title}</button>

@@ -122,7 +122,7 @@ function LogEditor() {
         <ErrorText>{err}</ErrorText>
       </div>
 
-      <div className="pb-safe sticky bottom-24 z-20 mt-6 flex gap-2 rounded-2xl border border-line bg-card/95 p-2 shadow-lg backdrop-blur md:bottom-4">
+      <div className="sticky bottom-28 z-20 mt-6 flex gap-2 rounded-full bg-card/95 p-1.5 shadow-[0_10px_30px_rgba(11,11,12,.15)] backdrop-blur md:bottom-4">
         {sp.get("id") && <Button variant="danger" onClick={remove} aria-label="Delete log"><Trash2 size={18} /></Button>}
         {!wasPublished && <Button className="flex-1" onClick={async () => { if (log.projectId) await saveLog({ ...log, draft: true }); router.back(); }}>Keep as draft</Button>}
         <Button variant="primary" className="flex-1" onClick={publish} disabled={!log.projectId}><Check size={18} /> {wasPublished ? "Save changes" : "Save log"}</Button>

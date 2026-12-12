@@ -17,7 +17,7 @@ export default function PortfolioPage() {
   if (!photos) return <Loading />;
   return (
     <div>
-      <PageHeader title="Portfolio" subtitle="Your best finished work, ready to show customers" />
+      <PageHeader eyebrow="Your best finished work" title="Portfolio" />
       {groups.length ? groups.map(({ p, photos: ps }) => (
         <section key={p.id} className="mb-6">
           <SectionTitle action={<Link href={`/project?id=${p.id}`} className="text-sm font-semibold hover:underline">Open job</Link>}>{p.name}</SectionTitle>

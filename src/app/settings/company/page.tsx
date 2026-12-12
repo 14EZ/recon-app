@@ -18,13 +18,14 @@ export default function CompanySettings() {
   const [catText, setCatText] = useState("");
   const [docText, setDocText] = useState("");
   const [tradeText, setTradeText] = useState("");
+  const [salesText, setSalesText] = useState("");
   const [tplText, setTplText] = useState<string[]>([]);
   const [err, setErr] = useState("");
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     store.getSettings().then((x) => {
-      setS(x); setOrig(x.statuses); setPhaseText(x.phaseLibrary.join("\n")); setCatText(x.photoCategories.join("\n")); setDocText(x.docCategories.join("\n")); setTradeText(x.contactTrades.join("\n"));
+      setS(x); setOrig(x.statuses); setPhaseText(x.phaseLibrary.join("\n")); setCatText(x.photoCategories.join("\n")); setDocText(x.docCategories.join("\n")); setTradeText(x.contactTrades.join("\n")); setSalesText(x.salesmen.join("\n"));
       setTplText(x.templates.map((t) => t.phases.join("\n"))); setLoaded(true);
     });
   }, []);
@@ -46,7 +47,7 @@ export default function CompanySettings() {
     const next: Settings = {
       ...s, companyName: s.companyName.trim(), statuses: s.statuses.map((x) => ({ ...x, name: x.name.trim() })),
       phaseLibrary: lines(phaseText), photoCategories: lines(catText),
-      docCategories: lines(docText).length ? lines(docText) : ["Other"], contactTrades: lines(tradeText),
+      docCategories: lines(docText).length ? lines(docText) : ["Other"], contactTrades: lines(tradeText), salesmen: lines(salesText),
       templates: s.templates.map((t, i) => ({ name: t.name.trim() || `Template ${i + 1}`, phases: lines(tplText[i] ?? "") })),
     };
     // Carry renamed statuses over to existing projects.
@@ -113,6 +114,11 @@ export default function CompanySettings() {
           <SectionTitle>Photo categories</SectionTitle>
           <Field label="One category per line"><Textarea rows={6} value={catText} onChange={(e) => setCatText(e.target.value)} /></Field>
         </Card>
+        <Card className="p-4">
+          <SectionTitle>Salesmen</SectionTitle>
+          <Field label="Main project managers you assign to jobs, one per line"><Textarea rows={4} value={salesText} onChange={(e) => setSalesText(e.target.value)} /></Field>
+        </Card>
+
         <Card className="p-4">
           <SectionTitle>Document categories</SectionTitle>
           <Field label="One category per line"><Textarea rows={6} value={docText} onChange={(e) => setDocText(e.target.value)} /></Field>

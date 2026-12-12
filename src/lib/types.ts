@@ -31,13 +31,18 @@ export interface Settings {
   missingUpdateTime: string;
   remindTasksDue: boolean;
   docCategories: string[];
+  salesmen: string[];
   contactTrades: string[];
   seeded: boolean;
 }
 
 export interface Project {
   id: ID;
+  /** Display name: the nickname if set, otherwise the address. */
   name: string;
+  nickname?: string;
+  /** Main project manager for the job. */
+  salesman?: string;
   coverPhotoId?: ID;
   customerId?: ID;
   contactName: string;

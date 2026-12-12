@@ -8,9 +8,10 @@ function Frame({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-dvh items-center justify-center bg-bg px-4 py-10">
       <div className="w-full max-w-sm rounded-3xl border border-line bg-card p-6 shadow-sm">
-        <div className="mb-5 flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-hover"><Lock size={20} /></span>
-          <div><p className="text-lg font-bold">Reconstruction</p><p className="text-sm text-muted">Private workspace</p></div>
+        <div className="mb-6">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/wordmark.svg" alt="recon" width={138} height={32} className="h-8 w-auto" />
+          <p className="mt-2 flex items-center gap-1.5 text-sm text-muted"><Lock size={14} /> Private workspace</p>
         </div>
         {children}
       </div>
@@ -19,7 +20,13 @@ function Frame({ children }: { children: React.ReactNode }) {
 }
 
 export function Splash({ text = "Loading…" }: { text?: string }) {
-  return <div className="flex min-h-dvh items-center justify-center gap-2 bg-bg text-muted"><Loader2 size={18} className="animate-spin" />{text}</div>;
+  return (
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-bg text-muted">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/brand/symbol.svg" alt="recon" width={43} height={48} className="h-12 w-auto" />
+      <span className="flex items-center gap-2 text-sm"><Loader2 size={16} className="animate-spin" />{text}</span>
+    </div>
+  );
 }
 
 export function SignIn() {

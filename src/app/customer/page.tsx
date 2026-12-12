@@ -26,7 +26,7 @@ function CustomerDetail() {
     await deleteCustomer(c.id); router.push("/customers");
   };
   const newJob = async () => {
-    const p = await createProject({ ...blankProject(), name: `${c.name} – new job`, customerId: c.id, contactName: c.name, contactPhone: c.phone, contactEmail: c.email, address: c.address });
+    const p = await createProject({ ...blankProject(), name: c.address || `${c.name} – new job`, nickname: c.address ? undefined : `${c.name} – new job`, customerId: c.id, contactName: c.name, contactPhone: c.phone, contactEmail: c.email, address: c.address });
     ui.openProjectForm(p.id);
     router.push(`/project?id=${p.id}`);
   };

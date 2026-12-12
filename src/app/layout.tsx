@@ -6,13 +6,16 @@ import "./globals.css";
 const lato = Lato({ subsets: ["latin"], weight: ["400", "700", "900"], variable: "--font-lato" });
 
 export const metadata: Metadata = {
-  title: "Reconstruction",
+  title: "recon",
   description: "Project management for reconstruction and remodeling jobs",
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "Reconstruction", statusBarStyle: "default" },
-  icons: { icon: "/icon.svg", apple: "/icon-192.png" },
+  appleWebApp: { capable: true, title: "recon", statusBarStyle: "default" },
+  icons: { icon: [{ url: "/favicon.ico", sizes: "32x32" }, { url: "/icon.svg", type: "image/svg+xml" }], apple: "/apple-touch-icon.png" },
 };
-export const viewport: Viewport = { themeColor: "#f4f2ee", width: "device-width", initialScale: 1, viewportFit: "cover" };
+// App-like: no pinch/double-tap zoom, content fits the screen width.
+export const viewport: Viewport = {
+  themeColor: "#f4f2ee", width: "device-width", initialScale: 1, maximumScale: 1, userScalable: false, viewportFit: "cover",
+};
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

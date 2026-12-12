@@ -1,5 +1,5 @@
 // Offline shell: cache static assets; network-first for pages with cached fallback.
-const CACHE = "recon-v2";
+const CACHE = "recon-v3";
 self.addEventListener("install", (e) => { self.skipWaiting(); });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));

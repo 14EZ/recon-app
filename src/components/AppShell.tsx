@@ -10,7 +10,6 @@ import { seedIfNeeded } from "@/lib/data/seed";
 import { cloud } from "@/lib/data";
 import { SetNewPassword, SignIn, Splash, SyncError, signOut } from "./Auth";
 import { SyncBadge } from "./SyncBadge";
-import { useSettings } from "@/lib/hooks";
 import type { DocFile, ID, ScheduleEvent, Task } from "@/lib/types";
 import { ContactFormSheet, DocUploadSheet, EventFormSheet } from "./forms2";
 import { CustomerFormSheet, PhotoUploadSheet, ProjectFormSheet, QuickUpdateSheet, TaskFormSheet } from "./forms";
@@ -56,23 +55,18 @@ const isActiveHref = (path: string, href: string) => {
   return path === href;
 };
 
-function initials(name: string) {
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "MW";
-}
-
 function Sidebar({ collapsed, onNavigate, onToggle, mobile }: { collapsed: boolean; onNavigate?: () => void; onToggle?: () => void; mobile?: boolean }) {
   const path = usePathname();
-  const settings = useSettings();
   return (
     <nav className="flex h-full flex-col" aria-label="Main">
-      <div className={cn("flex items-center gap-3 border-b border-line pb-4", collapsed ? "justify-center px-2 pt-4" : "px-5 pt-5")}>
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-hover text-sm font-bold text-ink-2">{initials(settings.companyName)}</div>
-        {!collapsed && (
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[17px] font-bold">{settings.companyName}</p>
-            <p className="truncate text-sm text-muted">Reconstruction Management</p>
-          </div>
-        )}
+      <div className={cn("flex items-center gap-3 border-b border-line", collapsed ? "justify-center px-2 py-5" : "px-6 py-6")}>
+        <Link href="/" onClick={onNavigate} aria-label="recon — Dashboard" className="min-w-0 flex-1">
+          {collapsed
+            // eslint-disable-next-line @next/next/no-img-element
+            ? <img src="/brand/symbol.svg" alt="recon" width={27} height={30} className="mx-auto h-[30px] w-auto" />
+            // eslint-disable-next-line @next/next/no-img-element
+            : <img src="/brand/wordmark.svg" alt="recon" width={130} height={30} className="h-[30px] w-auto" />}
+        </Link>
         {mobile && <button type="button" aria-label="Close menu" onClick={onNavigate} className="rounded-xl p-2 hover:bg-hover"><X size={20} /></button>}
       </div>
       <div className="no-scrollbar flex-1 overflow-y-auto px-3 py-3">
@@ -139,6 +133,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     try { setCollapsed(localStorage.getItem("sidebar-collapsed") === "1"); } catch {}
     navigator.storage?.persist?.().catch(() => {}); // ask the browser not to evict local data
+    // iOS Safari ignores user-scalable=no; block pinch-zoom gestures so pages feel like an app.
+    const noZoom = (e: Event) => e.preventDefault();
+    document.addEventListener("gesturestart", noZoom, { passive: false });
     if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") navigator.serviceWorker.register("/sw.js").catch(() => {});
     if (!cloud) return;
     cloud.sb.auth.getSession().then(({ data }) => setAuth((a) => (a === "recovery" ? a : data.session ? "in" : "out")));
@@ -225,7 +222,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="min-w-0 flex-1">
           <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-bg/90 px-2 backdrop-blur md:hidden">
             <button type="button" aria-label="Open menu" onClick={() => setDrawer(true)} className="rounded-xl p-2.5 hover:bg-hover"><Menu size={22} /></button>
-            <Link href="/" className="flex-1 truncate text-[17px] font-bold">Reconstruction</Link>
+            <Link href="/" aria-label="recon — Dashboard" className="flex-1">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/brand/wordmark.svg" alt="recon" width={95} height={22} className="h-[22px] w-auto" />
+            </Link>
             <SyncBadge />
           </header>
           <header className="sticky top-0 z-30 hidden h-16 items-center justify-end gap-2 border-b border-line bg-bg/90 px-6 backdrop-blur md:flex">

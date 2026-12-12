@@ -22,18 +22,27 @@ test("create job → update → photo → task → search → reload keeps data"
 
   await page.getByRole("button", { name: "Quick add" }).filter({ visible: true }).click();
   await page.getByRole("button", { name: /Project New job/ }).click();
-  await page.getByLabel("Project name *").fill("Pine St shower rebuild");
-  await page.locator("select").filter({ has: page.locator("option", { hasText: "No customer linked" }) }).selectOption({ label: "Test Customer" });
-  await page.getByRole("dialog").getByLabel("Status").selectOption("In Progress");
-  await page.getByLabel("Template (phases)").selectOption("Bathroom remodel");
-  await page.getByRole("button", { name: "Create project" }).click();
+  const job = page.getByRole("dialog", { name: "New job" });
+  await expect(job.getByLabel("Job address")).toBeVisible();
+  await expect(job.getByText("Email")).toHaveCount(0); // minimal form
+  await job.getByLabel("Job address").fill("500 Pine St, Bend, OR 97701");
+  await job.getByLabel("Nickname (optional)").fill("Pine St shower rebuild");
+  await job.getByLabel("Customer").selectOption({ label: "Test Customer" });
+  await job.getByLabel("Salesman").selectOption("__add__");
+  await job.getByLabel("New salesman").fill("Alex");
+  await job.getByRole("button", { name: "Add", exact: true }).click();
+  await job.getByLabel("Notes (optional)").fill("Gate code 1234");
+  await job.getByRole("button", { name: "Add job" }).click();
 
   await expect(page.getByRole("heading", { name: "Pine St shower rebuild" })).toBeVisible();
   await expect(page.getByText("500 Pine St, Bend, OR 97701").first()).toBeVisible();
+  await expect(page.getByText("Alex")).toBeVisible();
+  await page.getByRole("main").getByLabel("Status").selectOption("In Progress");
   await expect(page.getByText("No update today")).toBeVisible();
-  await expect(page.getByText("Waterproofing")).toBeVisible();
 
-  // Mark first phase done.
+  // Add a phase from the library and mark it done.
+  await page.getByRole("button", { name: "Add phase" }).click();
+  await page.getByRole("button", { name: "+ Site preparation" }).click();
   await page.getByRole("button", { name: /Site preparation: Not started/ }).click();
   await page.getByRole("button", { name: /Site preparation: In progress/ }).click();
   await shot("project", page, info);
@@ -47,7 +56,7 @@ test("create job → update → photo → task → search → reload keeps data"
   await sheet.getByRole("button", { name: "Save update" }).click();
   await expect(page.getByText("Update saved")).toBeVisible();
   await expect(page.getByText("No update today")).toHaveCount(0);
-  await expect(page.getByLabel("Status")).toHaveValue("Punch List");
+  await expect(page.getByRole("main").getByLabel("Status")).toHaveValue("Punch List");
 
   // Overdue task.
   await page.getByRole("main").getByRole("button", { name: "Task", exact: true }).click();
@@ -106,4 +115,30 @@ test("full daily log autosaves as draft, then publishes", async ({ page }) => {
   await expect(page.getByText("Daily log saved")).toBeVisible();
   await page.goto("/logs/");
   await expect(page.getByText("Drafts")).toHaveCount(0);
+});
+
+test("job without nickname is named by its address; new customer added inline", async ({ page }) => {
+  await page.goto("/projects/");
+  await page.getByRole("main").getByRole("button", { name: "New project" }).click();
+  const job = page.getByRole("dialog", { name: "New job" });
+  await job.getByRole("button", { name: "Add job" }).click();
+  await expect(job.getByText("Enter the job address")).toBeVisible();
+  await job.getByLabel("Job address").fill("77 Elm Ave, Salem, OR 97301");
+  await job.getByLabel("Customer").selectOption("__new__");
+  await job.getByLabel("Customer name").fill("Jordan Lee");
+  await job.getByLabel("Phone (optional)").fill("503-555-0199");
+  await job.getByRole("button", { name: "Add job" }).click();
+  await expect(page.getByRole("heading", { name: "77 Elm Ave, Salem, OR 97301" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Jordan Lee" })).toBeVisible();
+  await page.goto("/customers/");
+  await expect(page.getByText("Jordan Lee")).toBeVisible();
+});
+
+test("app-native viewport: no zoom, no sideways scroll", async ({ page }) => {
+  await page.goto("/");
+  const vp = await page.locator('meta[name="viewport"]').getAttribute("content");
+  expect(vp).toContain("maximum-scale=1");
+  expect(vp).toContain("user-scalable=no");
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
 });

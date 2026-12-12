@@ -6,7 +6,7 @@ import Link from "next/link";
 import { saveTask } from "@/lib/actions";
 import { fmtDay, relative, today } from "@/lib/dates";
 import { isOverdue, statusDef } from "@/lib/derive";
-import { useFileUrl, useSettings } from "@/lib/hooks";
+import { useFileUrl, useMediaQuery, useSettings } from "@/lib/hooks";
 import type { Activity, Photo, Priority, Project, Task } from "@/lib/types";
 import { Badge, Progress, type Tone, cn } from "./ui";
 import { useUI } from "./ui-context";
@@ -82,15 +82,24 @@ export function ActivityFeed({ items, projects, showProject = true, limit }: { i
 }
 
 /** Round check + title; project shown as an eyebrow above the title (as in the design). */
-export function TaskRow({ task, projects, showProject = true }: { task: Task; projects?: Project[]; showProject?: boolean }) {
+export function TaskRow({ task, projects, showProject = true, compact }: { task: Task; projects?: Project[]; showProject?: boolean; compact?: boolean }) {
   const ui = useUI();
+  /** Website layout (title · date column · chips) on wide screens; compact rows keep the phone layout. */
+  const wide = useMediaQuery("(min-width: 768px)") && !compact;
   const done = task.status === "done";
   const overdue = isOverdue(task);
   const p = projects?.find((x) => x.id === task.projectId);
   const checklistDone = task.checklist.filter((c) => c.done).length;
   const isToday = task.dueDate === today();
+  const short = (d: string) => fmtDay(d).replace(/, \d{4}$/, "");
+  const chips = <>
+    {task.status === "blocked" && <Badge tone="violet">Blocked</Badge>}
+    {task.status === "in_progress" && <Badge>In progress</Badge>}
+    {task.status === "scheduled" && <Badge tone="violet">Scheduled</Badge>}
+    <PriorityBadge priority={task.priority} />
+  </>;
   return (
-    <div className="flex items-start gap-3.5 border-b border-line py-3 last:border-0">
+    <div className={cn("flex gap-3.5 border-b border-line last:border-0", wide ? "items-center py-3.5" : "items-start py-3")}>
       <button
         type="button"
         aria-label={done ? "Mark not done" : "Mark done"}
@@ -99,22 +108,34 @@ export function TaskRow({ task, projects, showProject = true }: { task: Task; pr
       >
         {done && <Check size={14} strokeWidth={2.5} />}
       </button>
-      <button type="button" className="min-w-0 flex-1 text-left" onClick={() => ui.openTaskForm(task)}>
-        {showProject && p && <p className="mb-1 truncate text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">{p.name}</p>}
-        <p className={cn("text-[15px] font-medium leading-snug", done && "text-muted line-through")}>{task.title}</p>
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]">
-          {task.dueDate && !done && (overdue
-            ? <span className="font-semibold text-danger">{fmtDay(task.dueDate).replace(/, \d{4}$/, "")}</span>
-            : isToday ? <Badge>Today</Badge> : <span className="text-muted">Due {fmtDay(task.dueDate).replace(/, \d{4}$/, "")}</span>)}
-          {task.status === "blocked" && <Badge>Blocked</Badge>}
-          {task.status === "in_progress" && <Badge>In progress</Badge>}
-          {task.status === "scheduled" && <Badge tone="violet">Scheduled</Badge>}
-          <PriorityBadge priority={task.priority} />
-          {task.checklist.length > 0 && <span className="text-muted">{checklistDone}/{task.checklist.length} checklist</span>}
-          {task.contractor && <span className="text-muted">{task.contractor}</span>}
-          {task.recurrence !== "none" && <span className="text-muted">Repeats {task.recurrence}</span>}
-        </div>
-      </button>
+      {wide ? (
+        <button type="button" className="flex min-w-0 flex-1 items-center gap-4 text-left" onClick={() => ui.openTaskForm(task)}>
+          <div className="min-w-0 flex-1">
+            <p className={cn("text-[16px] font-medium leading-snug", done && "text-muted line-through")}>{task.title}</p>
+            <p className="mt-0.5 truncate text-[14px] text-muted">
+              {[showProject && p?.name, task.checklist.length > 0 && `${checklistDone}/${task.checklist.length} checklist`, task.contractor, task.recurrence !== "none" && `Repeats ${task.recurrence}`].filter(Boolean).join(" · ")}
+            </p>
+          </div>
+          <span className={cn("w-28 shrink-0 text-[15px] font-semibold", overdue && !done ? "text-danger" : "text-ink")}>
+            {task.dueDate && !done ? (isToday ? "Today" : short(task.dueDate)) : ""}
+          </span>
+          <span className="flex min-w-[140px] shrink-0 flex-wrap justify-end gap-1.5">{chips}</span>
+        </button>
+      ) : (
+        <button type="button" className="min-w-0 flex-1 text-left" onClick={() => ui.openTaskForm(task)}>
+          {showProject && p && <p className="mb-1 truncate text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">{p.name}</p>}
+          <p className={cn("text-[15px] font-medium leading-snug", done && "text-muted line-through")}>{task.title}</p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]">
+            {task.dueDate && !done && (overdue
+              ? <span className="font-semibold text-danger">{short(task.dueDate)}</span>
+              : isToday ? <Badge>Today</Badge> : <span className="text-muted">Due {short(task.dueDate)}</span>)}
+            {chips}
+            {task.checklist.length > 0 && <span className="text-muted">{checklistDone}/{task.checklist.length} checklist</span>}
+            {task.contractor && <span className="text-muted">{task.contractor}</span>}
+            {task.recurrence !== "none" && <span className="text-muted">Repeats {task.recurrence}</span>}
+          </div>
+        </button>
+      )}
     </div>
   );
 }

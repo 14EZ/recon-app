@@ -50,11 +50,9 @@ const NAV: { section: string; items: NavItem[] }[] = [
   ] },
 ];
 
-/** Desktop follows the web design: one "Settings" entry (its page links to company settings, notifications, data). */
-const NAV_DESKTOP = [
-  ...NAV.filter((g) => g.section !== "Settings"),
-  { section: "Settings", items: [{ href: "/settings", label: "Settings", icon: Settings }] },
-];
+/** Desktop follows the web design: one "Settings" entry at the bottom (its page links to company settings, notifications, data). */
+const NAV_DESKTOP = NAV.filter((g) => g.section !== "Settings");
+const SETTINGS_ITEM: NavItem = { href: "/settings", label: "Settings", icon: Settings };
 
 const isActiveHref = (path: string, href: string) => {
   if (href === "/") return path === "/";
@@ -84,57 +82,60 @@ function Sidebar({ collapsed, onNavigate, onToggle, dark }: { collapsed: boolean
   const counts = useNavCounts();
   const item = (active: boolean) => cn(
     "flex items-center gap-3.5 rounded-2xl px-3.5 text-[15px] font-medium transition",
-    dark ? "h-11" : "h-[38px]",
+    dark ? "h-11" : "h-10",
     collapsed && "justify-center px-0",
     dark ? (active ? "bg-signal text-ink font-semibold" : "text-bg/90 hover:bg-white/10")
       : (active ? "bg-ink text-bg font-semibold" : "text-ink hover:bg-fill"),
   );
+  const link = (it: NavItem) => {
+    const active = dark && it.href === "/settings" ? path === "/settings" : isActiveHref(path, it.href);
+    const n = counts[it.href] ?? 0;
+    return (
+      <Link key={it.href} href={it.href} onClick={onNavigate} title={collapsed ? it.label : undefined} aria-label={it.label}
+        aria-current={active ? "page" : undefined} aria-describedby={n ? `nav-count-${it.href.slice(1)}` : undefined} className={cn(item(active), "relative")}>
+        <it.icon size={19} strokeWidth={1.8} className="shrink-0" />
+        {!collapsed && <span className="flex-1 truncate">{it.label}</span>}
+        {!collapsed && n > 0 && (
+          <span id={`nav-count-${it.href.slice(1)}`} aria-label={`${n} need attention`} className={cn("inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold",
+            it.href === "/logs" ? (active && dark ? "bg-ink text-bg" : "bg-signal text-ink")
+              : dark ? (active ? "bg-ink text-bg" : "bg-bg text-ink") : (active ? "bg-bg text-ink" : "text-signal"))}>{n}</span>
+        )}
+        {collapsed && n > 0 && <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-signal" />}
+      </Link>
+    );
+  };
   return (
-    <nav className="flex h-full flex-col" aria-label="Main">
-      <div className={cn("flex items-center gap-2", collapsed ? "flex-col justify-center px-2 py-5" : dark ? "px-5 pb-4 pt-6" : "px-5 pb-3 pt-5")}>
+    <nav className="flex h-full min-h-0 flex-col" aria-label="Main">
+      <div className={cn("flex items-center gap-2", collapsed ? "flex-col justify-center px-2 py-5" : dark ? "px-5 pb-4 pt-6" : "px-6 pb-4 pt-6")}>
         <Link href="/" onClick={onNavigate} aria-label="recon — Dashboard" className="min-w-0 flex-1">
           {collapsed
             // eslint-disable-next-line @next/next/no-img-element
             ? <img src="/brand/symbol.svg" alt="recon" width={27} height={30} className="mx-auto h-[30px] w-auto" />
             // eslint-disable-next-line @next/next/no-img-element
-            : <img src={dark ? "/brand/wordmark-bone.svg" : "/brand/wordmark.svg"} alt="recon" width={122} height={28} className="h-7 w-auto" />}
+            : <img src={dark ? "/brand/wordmark-bone.svg" : "/brand/wordmark.svg"} alt="recon" width={122} height={28} className={dark ? "h-7 w-auto" : "h-[30px] w-auto"} />}
         </Link>
         {dark && <button type="button" aria-label="Close menu" onClick={onNavigate} className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-bg"><X size={20} /></button>}
         {onToggle && (
           <button type="button" onClick={onToggle} aria-label={collapsed ? "Expand menu" : "Collapse menu"} title={collapsed ? "Expand menu" : "Collapse menu"}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted hover:bg-fill hover:text-ink">
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted/60 hover:bg-fill hover:text-ink">
             {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
           </button>
         )}
       </div>
-      <div className="no-scrollbar flex-1 overflow-y-auto px-3 pb-3">
+      <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-3 pb-3">
         {(dark ? NAV : NAV_DESKTOP).map((g) => (
           <div key={g.section} className="mb-2">
             {g.section !== "Home" && (collapsed
               ? <div className={cn("mx-3 my-3 border-t", dark ? "border-white/10" : "border-line")} />
               : <p className={cn("px-3.5 pb-1 text-[11px] font-semibold uppercase tracking-[0.12em]", dark ? "pt-3 text-bg/50" : "pt-2.5 text-muted")}>{g.section}</p>)}
-            {g.items.map((it) => {
-              const active = dark && it.href === "/settings" ? path === "/settings" : isActiveHref(path, it.href);
-              const n = counts[it.href] ?? 0;
-              return (
-                <Link key={it.href} href={it.href} onClick={onNavigate} title={collapsed ? it.label : undefined} aria-label={it.label}
-                  aria-current={active ? "page" : undefined} aria-describedby={n ? `nav-count-${it.href.slice(1)}` : undefined} className={cn(item(active), "relative")}>
-                  <it.icon size={19} strokeWidth={1.8} className="shrink-0" />
-                  {!collapsed && <span className="flex-1 truncate">{it.label}</span>}
-                  {!collapsed && n > 0 && (
-                    <span id={`nav-count-${it.href.slice(1)}`} aria-label={`${n} need attention`} className={cn("inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold",
-                      it.href === "/logs" ? (active && dark ? "bg-ink text-bg" : "bg-signal text-ink")
-                        : dark ? (active ? "bg-ink text-bg" : "bg-bg text-ink") : (active ? "bg-bg text-ink" : "text-signal"))}>{n}</span>
-                  )}
-                  {collapsed && n > 0 && <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-signal" />}
-                </Link>
-              );
-            })}
+            {g.items.map((it) => link(it))}
           </div>
         ))}
       </div>
-      {cloud && (
-        <div className={cn("mx-3 border-t pb-3 pt-2", dark ? "border-white/10" : "border-line")}>
+      {(!dark || cloud) && (
+        <div className="px-3 pb-4">
+          <div className={cn("mb-2 border-t", dark ? "border-white/10" : "mx-3.5 border-line")} />
+          {!dark && link(SETTINGS_ITEM)}
           {cloud && (
             <button type="button" onClick={() => signOut()} title={collapsed ? "Sign out" : undefined} className={cn(item(false), "w-full")}>
               <LogOut size={19} strokeWidth={1.8} className="shrink-0" />{!collapsed && "Sign out"}
@@ -268,7 +269,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <UICtx.Provider value={ui}>
       <div className="min-h-dvh md:flex md:gap-6 md:p-4">
-        <aside className={cn("sticky top-4 hidden h-[calc(100dvh-2rem)] shrink-0 rounded-[28px] bg-sidebar transition-[width] md:block", collapsed ? "w-[76px]" : "w-[232px]")}>
+        <aside className={cn("sticky top-4 hidden max-h-[calc(100dvh-2rem)] shrink-0 self-start overflow-hidden rounded-[28px] bg-sidebar transition-[width] md:flex md:flex-col", collapsed ? "w-[76px]" : "w-[264px]")}>
           <Sidebar collapsed={collapsed} onToggle={toggle} />
         </aside>
 
@@ -291,7 +292,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <SyncBadge />
           </header>
           <header className="sticky top-4 z-30 mb-2 hidden items-center gap-3 md:flex">
-            <button type="button" onClick={() => setSearch(true)} className="flex h-11 w-full max-w-[480px] items-center gap-2.5 rounded-full bg-card px-4 text-[14px] text-muted hover:text-ink">
+            <button type="button" onClick={() => setSearch(true)} className="flex h-12 w-full max-w-[520px] items-center gap-2.5 rounded-full bg-card px-4 text-[14px] text-muted hover:text-ink">
               <Search size={17} /> Search projects, customers, contacts <kbd className="ml-auto rounded-md bg-fill px-1.5 py-0.5 text-[11px] font-semibold text-ink-2">⌘K</kbd>
             </button>
             <div className="ml-auto flex items-center gap-2">
@@ -302,7 +303,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Button variant="primary" onClick={() => ui.openProjectForm()}><Plus size={17} /> New project</Button>
             </div>
           </header>
-          <main className="mx-auto w-full max-w-[1180px] px-4 pb-36 pt-3 md:px-1 md:pb-12 md:pt-6">
+          <main className="mx-auto w-full max-w-[1640px] px-4 pb-36 pt-3 md:px-1 md:pb-12 md:pt-8">
             {children}
           </main>
         </div>

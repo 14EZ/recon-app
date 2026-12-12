@@ -124,12 +124,12 @@ export function Progress({ value, className, label }: { value: number; className
   return <div className={cn("flex items-center gap-2.5", className)}>{bar}<span className="w-10 shrink-0 text-right font-display text-[14px] font-medium">{v}%</span></div>;
 }
 
-/** Signal-coloured toggle switch. */
+/** Toggle: ink track with a Signal knob when on (v2), soft grey when off. */
 export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)}
-      className={cn("flex h-8 w-[52px] shrink-0 items-center rounded-full p-[3px] transition", checked ? "justify-end bg-signal" : "justify-start bg-line-strong/60")}>
-      <span className="h-[26px] w-[26px] rounded-full bg-white shadow-sm" />
+      className={cn("flex h-8 w-[52px] shrink-0 items-center rounded-full p-[3px] transition", checked ? "justify-end bg-ink" : "justify-start bg-line-strong/60")}>
+      <span className={cn("h-[26px] w-[26px] rounded-full shadow-sm", checked ? "bg-signal" : "bg-white")} />
     </button>
   );
 }

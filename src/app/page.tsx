@@ -1,17 +1,17 @@
 "use client";
 import {
-  ArrowUpRight, Calendar, Camera, ChevronRight, CircleCheck, ClipboardList, MapPin, Phone, Plus,
+  ArrowUpRight, Calendar, Camera, ChevronRight, CircleCheck, ClipboardList, MapPin, MessageSquare, Phone, Plus,
 } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ActivityFeed, PriorityBadge, StatusBadge, TaskRow } from "@/components/bits";
+import { TimeBlock, dayLabel } from "@/components/desk";
 import { typeLabel } from "@/components/schedule";
 import { Badge, Button, Card, Count, Empty, Eyebrow, Loading, Progress, SectionTitle, Segmented, cn, roundLink } from "@/components/ui";
 import { useUI } from "@/components/ui-context";
 import { addDays, fmtDay, greeting, today } from "@/lib/dates";
 import { findOverlaps, isActive, isCompleted, isDueToday, isOverdue, missingUpdates, needsAttention, sortEvents } from "@/lib/derive";
 import { useRows, useSettings, useTable } from "@/lib/hooks";
-import type { ScheduleEvent } from "@/lib/types";
 
 type Filter = "active" | "recent" | "starred" | "latest" | "completed";
 const FILTERS: { key: Filter; label: string }[] = [
@@ -20,19 +20,6 @@ const FILTERS: { key: Filter; label: string }[] = [
 ];
 
 const shortDay = (d: string) => fmtDay(d).replace(/, \d{4}$/, "");
-
-/** Black time block used for today's events. */
-function TimeBlock({ e }: { e: ScheduleEvent }) {
-  const [h, m] = (e.time ?? "00:00").split(":").map(Number);
-  return (
-    <div className="flex w-[58px] shrink-0 flex-col items-center justify-center rounded-xl bg-ink py-2 text-bg">
-      {e.time ? <>
-        <span className="font-display text-[20px] font-bold leading-none">{h % 12 || 12}{m ? <span className="text-[13px]">:{String(m).padStart(2, "0")}</span> : null}</span>
-        <span className="mt-0.5 text-[11px] font-semibold tracking-[0.08em]">{h < 12 ? "AM" : "PM"}</span>
-      </> : <span className="text-[11px] font-semibold tracking-[0.08em]">ALL DAY</span>}
-    </div>
-  );
-}
 
 export default function Dashboard() {
   const settings = useSettings();
@@ -76,7 +63,9 @@ export default function Dashboard() {
     if (filter === "active" || filter === "starred") list = [...list].sort((a, b) => Number(b.starred) - Number(a.starred) || b.progress - a.progress);
     const linkedContactIds = new Set(active.flatMap((p) => p.contactIds ?? []));
     const keyContacts = [...contacts].sort((a, b) => Number(linkedContactIds.has(b.id)) - Number(linkedContactIds.has(a.id)) || (a.company || a.name).localeCompare(b.company || b.name)).slice(0, 3);
-    return { live, active, missing, overdue, dueToday, openTasks, todayEvents, nextEvent, todayJobs, upcoming, attention, list, keyContacts };
+    const weekAgo = addDays(t, -6);
+    const logsThisWeek = logs.filter((l) => !l.draft && l.at.slice(0, 10) >= weekAgo).length;
+    return { live, active, missing, overdue, dueToday, openTasks, todayEvents, nextEvent, todayJobs, upcoming, attention, list, keyContacts, logsThisWeek };
   }, [projects, tasks, logs, activity, events, contacts, settings, filter, t]);
 
   if (!data) return <Loading />;
@@ -86,9 +75,9 @@ export default function Dashboard() {
   const nextLabel = data.nextEvent ? (data.nextEvent.date === t ? (data.nextEvent.time ? `Next ${data.nextEvent.time}` : "Today") : `Next ${shortDay(data.nextEvent.date)}`) : "";
 
   const tiles = [
-    { href: "/my-stuff", label: "My Stuff", desk: "Open tasks", icon: CircleCheck, n: data.openTasks.length, badge: data.overdue.length ? `${data.overdue.length} overdue` : "" },
-    { href: "/schedule", label: "Schedule", desk: "On the schedule", icon: Calendar, n: data.todayEvents.length, badge: nextLabel, soft: true },
-    { href: "/logs", label: "Logs due", desk: "Daily logs due", icon: ClipboardList, n: data.missing.length, dot: data.missing.length > 0 },
+    { href: "/my-stuff", label: "My Stuff", desk: `Open tasks${data.overdue.length ? ` · ${data.overdue.length} overdue` : ""}`, icon: CircleCheck, n: data.openTasks.length, badge: data.overdue.length },
+    { href: "/schedule", label: "Schedule", desk: "On the schedule today", icon: Calendar, n: data.todayEvents.length, hint: nextLabel },
+    { href: "/logs", label: "Logs due", desk: "Logs this week", icon: ClipboardList, n: data.missing.length, deskN: data.logsThisWeek, dot: data.missing.length > 0 },
     { href: "/map", label: "Sites", desk: "Active jobs", icon: MapPin, n: data.active.length, dark: true },
   ];
 
@@ -106,61 +95,59 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Missing updates (the one Signal block) + stat tiles */}
-      <div className="grid grid-cols-1 gap-2.5 md:grid-cols-[minmax(0,1.35fr)_repeat(3,minmax(0,1fr))] md:gap-4">
-        {data.missing.length > 0 ? (
-          <section className="flex flex-col gap-2.5 rounded-[22px] bg-signal p-4 md:rounded-[28px] md:p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-[15px] font-semibold md:text-[17px]">Missing today&apos;s update</h2>
-                <p className="text-[13px] text-[#2A1A12]">Log progress before end of day</p>
+      {/* Missing updates: the one Signal block */}
+      {data.missing.length > 0 ? (
+        <section className="flex flex-col gap-2.5 rounded-[22px] bg-signal p-4 md:gap-3.5 md:rounded-[28px] md:p-6">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-[15px] font-semibold md:text-[18px]">Missing today&apos;s update</h2>
+              <p className="text-[13px] text-[#2A1A12] md:text-[15px]">Log progress before end of day</p>
+            </div>
+            <p className="font-display text-[34px] font-bold leading-[.9] tracking-[-0.04em] md:text-[44px]">{data.missing.length}<span className="ml-1 font-sans text-[15px] font-medium tracking-normal md:text-[17px]">job{data.missing.length > 1 ? "s" : ""}</span></p>
+          </div>
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+            {data.missing.slice(0, 4).map((p) => (
+              <div key={p.id} className="flex items-center gap-3 rounded-2xl py-1.5 pl-3.5 pr-1.5 md:py-2 md:pl-4" style={{ backgroundColor: "rgba(255,255,255,.32)" }}>
+                <Link href={`/project?id=${p.id}`} className="min-w-0 flex-1 truncate font-medium md:text-[17px]">{p.name}</Link>
+                <button type="button" onClick={() => ui.openQuickUpdate(p.id)} className="h-9 shrink-0 rounded-full bg-ink px-4 text-[14px] font-semibold text-bg md:h-10 md:text-[15px]">Update</button>
               </div>
-              <p className="font-display text-[34px] font-bold leading-[.9] tracking-[-0.04em] md:text-[40px]">{data.missing.length}<span className="ml-1 font-sans text-[15px] font-medium tracking-normal">job{data.missing.length > 1 ? "s" : ""}</span></p>
-            </div>
-            <div className="flex flex-col gap-2">
-              {data.missing.slice(0, 4).map((p) => (
-                <div key={p.id} className="flex items-center gap-3 rounded-2xl py-1.5 pl-3.5 pr-1.5" style={{ backgroundColor: "rgba(255,255,255,.32)" }}>
-                  <Link href={`/project?id=${p.id}`} className="min-w-0 flex-1 truncate font-medium">{p.name}</Link>
-                  <button type="button" onClick={() => ui.openQuickUpdate(p.id)} className="h-9 shrink-0 rounded-full bg-ink px-4 text-[14px] font-semibold text-bg">Update</button>
-                </div>
-              ))}
-              {data.missing.length > 4 && <Link href="/logs" className="px-1 text-[13px] font-semibold">+{data.missing.length - 4} more</Link>}
-            </div>
-          </section>
-        ) : (
-          <section className="flex items-center gap-3 rounded-[22px] bg-card p-4 md:rounded-[28px] md:p-5">
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-fill"><CircleCheck size={19} /></span>
-            <div><p className="font-semibold">Every active job is updated today</p><p className="text-[13px] text-muted">Nice work.</p></div>
-          </section>
-        )}
+            ))}
+          </div>
+          {data.missing.length > 4 && <Link href="/logs" className="px-1 text-[13px] font-semibold">+{data.missing.length - 4} more</Link>}
+        </section>
+      ) : (
+        <section className="flex items-center gap-3 rounded-[22px] bg-card p-4 md:rounded-[28px] md:p-5">
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-fill"><CircleCheck size={19} /></span>
+          <div><p className="font-semibold">Every active job is updated today</p><p className="text-[13px] text-muted">Nice work.</p></div>
+        </section>
+      )}
 
-        {/* Phone: 4 compact tiles. Desktop: 3 large tiles (the missing-logs count lives in the Signal block). */}
-        <div className="grid grid-cols-4 gap-2 md:contents">
-          {tiles.map((q) => (
-            <Link key={q.href} href={q.href}
-              className={cn("relative flex min-w-0 flex-col gap-2.5 rounded-[18px] px-2.5 pb-2.5 pt-3 md:justify-between md:rounded-[28px] md:p-5",
-                q.dark ? "bg-ink text-bg" : "bg-card", q.href === "/logs" && "md:hidden")}>
-              <span className={cn("md:flex md:h-9 md:w-9 md:items-center md:justify-center md:rounded-full", q.dark ? "md:bg-white/10" : "md:bg-fill")}><q.icon size={18} strokeWidth={1.8} /></span>
-              {q.badge && <span className={cn("absolute right-2.5 top-3 rounded-full text-[10px] font-bold md:right-5 md:top-6 md:text-[12px]",
-                q.soft ? "hidden font-medium text-muted md:block" : "bg-signal-soft px-1.5 py-px text-danger md:bg-transparent md:p-0 md:font-semibold")}>
-                <span className="md:hidden">{data.overdue.length}</span><span className="hidden md:inline">{q.badge}</span></span>}
-              {q.dot && <span className="absolute right-3 top-3.5 h-[7px] w-[7px] rounded-full bg-signal" />}
-              {q.dark && <ArrowUpRight size={16} className="absolute right-5 top-6 hidden md:block" />}
-              <div>
-                <p className="font-display text-[24px] font-medium leading-none tracking-[-0.03em] md:text-[34px]">{q.n}</p>
-                <p className={cn("mt-1 truncate text-[11px] font-medium md:text-[14px]", q.dark ? "text-[#B7B4AD]" : "text-muted")}>
-                  <span className="md:hidden">{q.label}</span><span className="hidden md:inline">{q.desk}</span></p>
-              </div>
-            </Link>
-          ))}
-        </div>
+      {/* Number tiles: compact on phones, large on the website */}
+      <div className="grid grid-cols-4 gap-2 md:gap-4">
+        {tiles.map((q) => (
+          <Link key={q.href} href={q.href}
+            className={cn("relative flex min-w-0 flex-col gap-2.5 rounded-[18px] px-2.5 pb-2.5 pt-3 md:min-h-[150px] md:justify-between md:rounded-[28px] md:p-5",
+              q.dark ? "bg-ink text-bg" : "bg-card")}>
+            <span className={cn("md:flex md:h-10 md:w-10 md:items-center md:justify-center md:rounded-full", q.dark ? "md:bg-white/10" : "md:bg-fill")}><q.icon size={18} strokeWidth={1.8} /></span>
+            {!!q.badge && <span className="absolute right-2.5 top-3 rounded-full bg-signal-soft px-1.5 py-px text-[10px] font-bold text-danger md:hidden">{q.badge}</span>}
+            {q.hint && <span className="absolute right-5 top-6 hidden text-[12px] font-medium text-muted md:block">{q.hint}</span>}
+            {q.dot && <span className="absolute right-3 top-3.5 h-[7px] w-[7px] rounded-full bg-signal md:hidden" />}
+            {q.dark && <ArrowUpRight size={16} className="absolute right-5 top-6 hidden md:block" />}
+            <div>
+              <p className="font-display text-[24px] font-medium leading-none tracking-[-0.03em] md:text-[40px]">
+                <span className="md:hidden">{q.n}</span><span className="hidden md:inline">{q.deskN ?? q.n}</span></p>
+              <p className={cn("mt-1 truncate text-[11px] font-medium md:mt-2 md:text-[15px] md:font-normal", q.dark ? "text-[#B7B4AD]" : "text-muted")}>
+                <span className="md:hidden">{q.label}</span><span className="hidden md:inline">{q.desk}</span></p>
+            </div>
+          </Link>
+        ))}
       </div>
 
       <div className="grid grid-cols-1 gap-2.5 md:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] md:gap-4">
         {/* Left column (desktop): projects table + overdue. On phones Today comes first. */}
         <div className="order-2 space-y-2.5 md:order-1 md:space-y-4">
           <Card className="p-4 md:p-5">
-            <SectionTitle action={<Link href="/projects">All {data.live.length}</Link>}>{filter === "active" ? "Active jobs" : "Projects"}</SectionTitle>
+            <SectionTitle action={<Link href="/projects"><span className="md:hidden">All</span><span className="hidden md:inline">View all</span> {data.live.length}</Link>}><span className="md:hidden">{filter === "active" ? "Active jobs" : "Projects"}</span><span className="hidden md:inline">{filter === "active" ? "Open projects" : "Projects"}</span></SectionTitle>
             <Segmented className="mb-3" options={FILTERS} value={filter} onChange={setFilter} />
             {data.list.length ? (
               <>
@@ -176,7 +163,7 @@ export default function Dashboard() {
                 {/* desktop: table */}
                 <table className="hidden w-full text-left md:table">
                   <thead><tr className="border-b border-line text-[13px] text-muted">
-                    <th className="pb-2.5 font-medium">Project</th><th className="pb-2.5 font-medium">Customer</th><th className="pb-2.5 font-medium">Status</th><th className="w-40 pb-2.5 font-medium">Progress</th>
+                    <th className="pb-2.5 font-medium">Project</th><th className="pb-2.5 font-medium">Customer</th><th className="pb-2.5 font-medium">Status</th><th className="w-40 pb-2.5 font-medium">Progress</th><th className="w-24 pb-2.5 pl-4 font-medium">Last log</th>
                   </tr></thead>
                   <tbody>
                     {data.list.map((p) => {
@@ -188,6 +175,7 @@ export default function Dashboard() {
                           <td className="py-3 pr-3 text-[14px]">{c?.name ?? p.contactName ?? "—"}</td>
                           <td className="py-3 pr-3"><div className="flex flex-wrap gap-1.5"><StatusBadge status={p.status} /><PriorityBadge priority={p.priority} />{missingIds.has(p.id) && <Badge tone="alert">No update today</Badge>}</div></td>
                           <td className="py-3"><Progress value={p.progress} label /></td>
+                          <td className="whitespace-nowrap py-3 pl-4 text-[15px]">{dayLabel(p.lastUpdateAt)}</td>
                         </tr>
                       );
                     })}
@@ -242,9 +230,27 @@ export default function Dashboard() {
                 </Link>
               ))}
             </div>
-            <div>{data.dueToday.map((x) => <TaskRow key={x.id} task={x} projects={projects} />)}</div>
+            <div>{data.dueToday.map((x) => <TaskRow key={x.id} task={x} projects={projects} compact />)}</div>
             {!data.todayEvents.length && !data.todayJobs.length && !data.dueToday.length && <p className="py-1 text-[14px] text-muted">Nothing scheduled for today.</p>}
           </Card>
+
+          {data.keyContacts.length > 0 && (
+            <Card className="hidden p-5 md:block">
+              <SectionTitle action={<Link href="/contacts">Directory</Link>}>Contacts</SectionTitle>
+              <ul className="divide-y divide-line">
+                {data.keyContacts.map((c) => (
+                  <li key={c.id} className="flex items-center gap-3 py-2.5">
+                    <button type="button" onClick={() => ui.openContactForm(c.id)} className="min-w-0 flex-1 text-left">
+                      <span className="block truncate font-semibold">{c.company || c.name}</span>
+                      <span className="block truncate text-[13px] text-muted">{[c.company && c.name, c.trade].filter(Boolean).join(" · ")}</span>
+                    </button>
+                    {c.phone && <a href={`tel:${c.phone}`} aria-label={`Call ${c.company || c.name}`} className={roundLink("fill")}><Phone size={17} /></a>}
+                    {c.phone && <a href={`sms:${c.phone}`} aria-label={`Text ${c.company || c.name}`} className={roundLink("fill")}><MessageSquare size={17} /></a>}
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
 
           <Card className="p-4 md:p-5">
             <SectionTitle action={<Link href="/schedule">Schedule</Link>}>Coming up</SectionTitle>
@@ -259,23 +265,6 @@ export default function Dashboard() {
               </ul>
             ) : <p className="py-1 text-[14px] text-muted">No inspections or deliveries in the next 7 days.</p>}
           </Card>
-
-          {data.keyContacts.length > 0 && (
-            <Card className="hidden p-5 md:block">
-              <SectionTitle action={<Link href="/contacts">Directory</Link>}>Contacts</SectionTitle>
-              <ul className="divide-y divide-line">
-                {data.keyContacts.map((c) => (
-                  <li key={c.id} className="flex items-center gap-3 py-2.5">
-                    <button type="button" onClick={() => ui.openContactForm(c.id)} className="min-w-0 flex-1 text-left">
-                      <span className="block truncate font-semibold">{c.company || c.name}</span>
-                      <span className="block truncate text-[13px] text-muted">{[c.company && c.name, c.trade].filter(Boolean).join(" · ")}</span>
-                    </button>
-                    {c.phone && <a href={`tel:${c.phone}`} aria-label={`Call ${c.company || c.name}`} className={roundLink("fill")}><Phone size={17} /></a>}
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
 
           <Card className="p-4 md:p-5">
             <SectionTitle>Activity</SectionTitle>

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { fmtDateTime } from "@/lib/dates";
+import { fmtDateTime, fmtTime } from "@/lib/dates";
 import type { DailyLog, Photo, Project } from "@/lib/types";
 import { Thumb } from "./bits";
 import { Badge } from "./ui";
@@ -15,18 +15,19 @@ export function LogCard({ log, project, photos }: { log: DailyLog; project?: Pro
   const ph = photos.filter((p) => p.logId === log.id || log.photoIds.includes(p.id));
   const filled = FIELDS.filter(([k]) => String(log[k] ?? "").trim());
   return (
-    <Link href={`/log?id=${log.id}`} className="block rounded-[22px] bg-card p-4 transition hover:shadow-[0_2px_12px_rgba(11,11,12,.06)] md:rounded-[28px]">
+    <Link href={`/log?id=${log.id}`} className="block rounded-[22px] bg-card p-4 transition hover:shadow-[0_2px_12px_rgba(11,11,12,.06)] md:rounded-[24px] md:px-6 md:py-5">
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <span className="font-bold">{fmtDateTime(log.at)}</span>
-        {log.draft && <Badge color="#b5803a">Draft</Badge>}
-        {log.quick && <Badge>Quick update</Badge>}
+        <span className="font-bold md:hidden">{fmtDateTime(log.at)}</span>
+        <span className="hidden text-[16px] font-semibold md:inline">{fmtTime(log.at)}</span>
+        {log.draft && <Badge tone="amber">Draft</Badge>}
+        {log.quick ? <Badge>Quick update</Badge> : <Badge tone="violet" className="hidden md:inline-flex">Full log</Badge>}
         {log.hours !== undefined && <span className="text-sm text-muted">{log.hours} h</span>}
-        {project && <span className="ml-auto truncate text-sm font-semibold text-ink-2">{project.name}</span>}
+        {project && <span className="ml-auto truncate text-sm font-semibold text-ink-2 md:text-[15px] md:font-normal md:text-muted">{project.name}</span>}
       </div>
-      <dl className="space-y-1 text-[15px]">
+      <dl className="space-y-1 text-[15px] md:text-[16px]">
         {filled.slice(0, 4).map(([k, label]) => (
-          <div key={k} className="flex gap-2">
-            {!(log.quick && k === "notes") && <dt className="w-24 shrink-0 text-sm font-semibold text-muted">{label}</dt>}
+          <div key={k} className="flex gap-2 md:gap-4">
+            {!(log.quick && k === "notes") && <dt className="w-24 shrink-0 text-sm font-semibold text-muted md:w-32 md:text-[15px] md:font-normal">{label}</dt>}
             <dd className="line-clamp-2 min-w-0 whitespace-pre-line">{String(log[k])}</dd>
           </div>
         ))}

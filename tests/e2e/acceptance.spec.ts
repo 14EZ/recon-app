@@ -2,6 +2,13 @@
 import { expect, test } from "@playwright/test";
 import path from "node:path";
 
+/** Opens a project from /projects. On wide screens a row click shows the side panel; "Open project" goes to the page. */
+async function openProject(page: import("@playwright/test").Page, name: string) {
+  await page.getByText(name, { exact: true }).first().click();
+  const open = page.getByRole("link", { name: "Open project" });
+  if (await open.isVisible()) await open.click();
+}
+
 const shot = (name: string, p: import("@playwright/test").Page, info: import("@playwright/test").TestInfo) =>
   p.screenshot({ path: `test-results/shots/${info.project.name}-${name}.png`, fullPage: info.project.name !== "mobile" });
 
@@ -112,7 +119,7 @@ test("create job → update → photo → task → search → reload keeps data"
 
 test("full daily log autosaves as draft, then publishes", async ({ page }) => {
   await page.goto("/projects/");
-  await page.getByText("[Sample] Okafor full interior renovation").click();
+  await openProject(page, "[Sample] Okafor full interior renovation");
   await page.getByRole("link", { name: "Full log" }).click();
   await page.getByLabel("Work completed").fill("Measured all rooms for flooring");
   await page.waitForTimeout(1500);
@@ -141,7 +148,7 @@ test("job without nickname is named by its address; new customer added inline", 
   await expect(page.getByRole("heading", { name: "77 Elm Ave, Salem, OR 97301" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Jordan Lee" })).toBeVisible();
   await page.goto("/customers/");
-  await expect(page.getByText("Jordan Lee")).toBeVisible();
+  await expect(page.getByText("Jordan Lee").first()).toBeVisible();
 });
 
 test("app-native viewport: no zoom, no sideways scroll", async ({ page }) => {
